@@ -24,8 +24,8 @@ For a browser preview, run `npm run web`.
 - Salah guide: 14 illustrated stages, including a replayable raised-to-folded-hands motion for the opening takbir.
 - Wudhu guide: 8 illustrated stages using the supplied step-by-step photos.
 - Home welcome-pack image: supplied by the user and optimized for mobile as `assets/home-welcome-pack-mobile.jpg`.
-- Learn tab: modular progress, resumable next lesson, and the supplied sunlit Qur’an reading-corner image.
-- Quran tab: verse-by-verse Al-Fātiḥah reading, saved verse position and bookmarks, a shareable ayah, story cards, and spoken beginner-friendly reflections.
+- Learn tab: a journey dashboard with step progress, a resumable next lesson, expandable modules, linked topic guides, the supplied reading-corner photo, and an animated lantern companion that offers gentle encouragement and optional lesson check-ins.
+- Quran tab: verse-by-verse Al-Fātiḥah reading, saved verse position and bookmarks, a shareable ayah, story cards, categorized daily duas with Arabic/transliteration/meanings and sources, and spoken beginner-friendly reflections.
 
 ## Set up the shared questions community
 1. Create a project at [supabase.com](https://supabase.com/). In **Authentication → Providers**, enable **Anonymous Sign-Ins** so visitors can submit without creating a named account.
