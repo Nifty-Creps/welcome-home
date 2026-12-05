@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import Svg,{Circle,G as SG,Path,Text as SText} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
+import {COURSE} from './lib/learning';
 import {getCommunityQuestion,listCommunityQuestions,QUESTION_CATEGORIES,submitCommunityQuestion,supabaseConfigured} from './lib/communityQuestions';
 
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
@@ -15,7 +16,7 @@ Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAl
 const LIGHT={bg:'#F7F5F1',card:'#fff',ink:'#26211E',mut:'#8C817A',line:'#F0EDE8',clay:'#6F2E22',soft:'#EFE9E6',dk:'#26211E',dkt:'#fff'};
 const DARK={bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322C',clay:'#B5533F',soft:'#33291F',dk:'#F2ECE6',dkt:'#1A1613'};
 const SERIF=Platform.select({ios:'Georgia',android:'serif',web:'Georgia',default:'serif'});
-const DEF={name:'',first:Date.now(),done:[],prog:{},rsvp:{},prayed:{},rem:false,loc:{lat:51.5074,lng:-0.1278,name:'London'},order:null,asked:[],quranVerse:0,quranBookmarks:[],quranAyahSaved:false,quranTafseerProgress:1,days:[],fatihaProg:0};
+const DEF={name:'',first:Date.now(),done:[],prog:{},rsvp:{},prayed:{},rem:false,loc:{lat:51.5074,lng:-0.1278,name:'London'},order:null,asked:[],quranVerse:0,quranBookmarks:[],quranAyahSaved:false,quranTafseerProgress:1,days:[],fatihaProg:0,lessons:{}};
 const SALAH_IMAGES=[
  require('./assets/prayer-takbir-start.jpg'),
  require('./assets/prayer-qiyam-folded.jpg'),
@@ -116,7 +117,7 @@ export default function Root(){return<SafeAreaProvider><App/></SafeAreaProvider>
 function App(){
  const dark=Platform.OS!=='web'&&useColorScheme()==='dark',P=dark?DARK:LIGHT,ins=useSafeAreaInsets();
  const navMuted=P.mut;
- const[s,set]=useState(null),[tab,setTab]=useState('home'),[now,setNow]=useState(Date.now()),[guide,setGuide]=useState(null),[sheet,setSheet]=useState(null),[questionForm,setQuestionForm]=useState(false),[learnView,setLearnView]=useState('path'),[celebrate,setCelebrate]=useState(null);
+ const[s,set]=useState(null),[tab,setTab]=useState('home'),[now,setNow]=useState(Date.now()),[guide,setGuide]=useState(null),[sheet,setSheet]=useState(null),[questionForm,setQuestionForm]=useState(false),[learnView,setLearnView]=useState('path'),[celebrate,setCelebrate]=useState(null),[lessonId,setLessonId]=useState(null);
  useEffect(()=>{AsyncStorage.getItem('st').then(v=>{const n={...DEF,...(v?JSON.parse(v):{})};set(n);AsyncStorage.setItem('st',JSON.stringify(n));if(!n.name)setSheet('name')})},[]);
  const up=useCallback(p=>set(o=>{const n={...o,...(typeof p==='function'?p(o):p)};AsyncStorage.setItem('st',JSON.stringify(n));return n}),[]);
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(t)},[]);
@@ -131,8 +132,8 @@ function App(){
   if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('default',{name:'Adhan reminders',importance:Notifications.AndroidImportance.HIGH});
   for(let i=0;i<4;i++){const t=times(new Date(Date.now()+i*864e5),s.loc.lat,s.loc.lng);for(const p of ORDER)if(t[p]>new Date())await Notifications.scheduleNotificationAsync({content:{title:`${p} time`,body:`It’s time for ${p} prayer.`},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:t[p]}})}}catch(e){}})()},[s&&s.rem,s&&Math.round(s.loc.lat*10),s&&Math.round(s.loc.lng*10)]);
  if(!s)return null;
- const c={P,s,up,now,locate,setTab,openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet,learnView,setLearnView,openLearn:v=>{setLearnView(v);setTab('learn')}};
- const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length){const first=!s.done.includes(guide.id);up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id],prog:{...o.prog,[guide.id]:g.steps.length},days:withToday(o.days)}));setGuide(null);if(first)setCelebrate({id:guide.id,unit:true});return}
+ const c={P,s,up,now,locate,setTab,openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet,learnView,setLearnView,openLearn:v=>{setLearnView(v);setTab('learn')},openLesson:id=>{const l=findLesson(id);if(!l)return;if(l.kind==='guide'){const st=pst(s.loc,new Date(now));setGuide({id:l.guide,pn:(st.cur||st.next).n,i:0})}else setLessonId(id)}};
+ const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length){const first=!s.done.includes(guide.id);up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id],prog:{...o.prog,[guide.id]:g.steps.length},days:withToday(o.days)}));setGuide(null);const gl=FLAT.find(l=>l.guide===guide.id);if(first&&gl)setCelebrate({title:gl.title,color:gl.unit.color,edge:gl.unit.edge});return}
   if(d>0)up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,guide.i+1)},days:withToday(o.days)}));setGuide({...guide,i:n})};
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
  const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
@@ -146,6 +147,7 @@ function App(){
   <Sheets sheet={sheet} close={()=>setSheet(null)}/>
   <QuestionForm open={questionForm} close={()=>setQuestionForm(false)}/>
   <Celebrate info={celebrate} close={()=>setCelebrate(null)}/>
+  <LessonPlayer lessonId={lessonId} close={()=>setLessonId(null)}/>
  </View></Ctx.Provider>}
 
 /* ---------- Home ---------- */
@@ -257,26 +259,33 @@ const LEARN_TOPICS=[
  ['thinking-about-islam','Thinking about Islam?','A gentle first look at Islam and what saying the Shahada involves.']
 ];
 // Each unit on the path. Guide units open the full-screen lesson; the Fātiḥah unit opens the Quran reader at that verse.
-const UNITS=[
- {id:'shahada',kind:'guide',title:'Your first steps',sub:'The shahada, gently explained',icon:'sparkles',color:'#6F2E22',edge:'#4E1F17'},
- {id:'wudhu',kind:'guide',title:'Purity',sub:'Wudhu before prayer',icon:'water',color:'#2F5D5A',edge:'#1F403E'},
- {id:'salah',kind:'guide',title:'Your first prayer',sub:'Salah, position by position',icon:'moon',color:'#8A5A1C',edge:'#5F3E12'},
- {id:'words',kind:'guide',title:'Everyday words',sub:'Phrases you’ll hear and say',icon:'chatbubbles',color:'#5B4A7A',edge:'#3F3356'},
- {id:'fatiha',kind:'quran',title:'Al-Fātiḥah',sub:'The opening, verse by verse',icon:'book',color:'#3D5A3A',edge:'#283C26'}
-];
-const PATH_OFFSETS=[0,46,70,46,0,-46,-70,-46];
+const PATH_OFFSETS=[0,52,76,52,0,-52,-76,-52];
+const OK_GREEN='#3E7B3A',OK_EDGE='#2B5828',NO_RED='#B5482F',NO_EDGE='#86331F';
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const withToday=days=>{const k=dayKey(new Date()),list=days||[];return list.includes(k)?list:[...list,k].slice(-120)};
 const streakOf=(days,now)=>{const set=new Set(days||[]);const d=new Date(now);if(!set.has(dayKey(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(dayKey(d))){n++;d.setDate(d.getDate()-1)}return n};
-const unitSteps=u=>u.kind==='quran'?FATIHA.map((v,i)=>({t:`Verse ${i+1}`,d:v.en})):G[u.id].steps;
-const unitProgress=(u,s)=>{const n=unitSteps(u).length;if(u.kind==='quran')return Math.min(n,s.fatihaProg||0);return s.done.includes(u.id)?n:Math.min(n,s.prog[u.id]||0)};
+const FLAT=COURSE.flatMap((u,ui)=>u.lessons.map((l,li)=>({...l,unit:u,ui,li})));
+const findLesson=id=>FLAT.find(l=>l.id===id);
+const lessonDone=(l,s)=>l.kind==='guide'?s.done.includes(l.guide):!!(s.lessons||{})[l.id];
+const lessonOpen=(l,s)=>{const i=FLAT.indexOf(l);return i===0||lessonDone(l,s)||lessonDone(FLAT[i-1],s)};
+const tint=(hex,a)=>hex+Math.round(a*255).toString(16).padStart(2,'0');
+
+/* An eight-point star, the ornament used across the path */
+function Star8({size=24,color,opacity=1}){
+ const c=size/2,r=size/2,k=r*0.72;
+ const sq=a=>[0,1,2,3].map(i=>{const t=a+i*Math.PI/2;return`${c+k*Math.cos(t)*1.41},${c+k*Math.sin(t)*1.41}`}).join(' ');
+ return<Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{opacity}}>
+  <Path d={`M${sq(Math.PI/4).split(' ').join(' L')} Z`} fill={color}/>
+  <Path d={`M${sq(0).split(' ').join(' L')} Z`} fill={color}/>
+ </Svg>
+}
 
 function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
  const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['questions','Questions','chatbubbles-outline']];
  return<View accessibilityRole="tablist" style={{flexDirection:'row',backgroundColor:P.soft,borderRadius:99,padding:4,marginBottom:18}}>
-  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>setLearnView(id)} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:40,borderRadius:99,backgroundColor:on?P.card:'transparent'}}>
-   <Ic n={icon} s={15} c={on?P.clay:P.mut}/><T style={{fontSize:14,fontWeight:on?'600':'400',color:on?P.ink:P.mut}}>{label}</T>
+  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>setLearnView(id)} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
+   <Ic n={icon} s={16} c={on?P.clay:P.mut}/><T style={{fontSize:14,fontWeight:on?'600':'400',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
  </View>
 }
@@ -295,100 +304,127 @@ function WeekRhythm({days,now}){
  return<View style={{flexDirection:'row',justifyContent:'space-between',marginTop:14}}>
   {['M','T','W','T','F','S','S'].map((l,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const k=dayKey(d),on=set.has(k),isToday=k===dayKey(today),future=d>today&&!isToday;
    return<View key={i} accessibilityLabel={`${d.toLocaleDateString('en-GB',{weekday:'long'})}${on?', learned':''}`} style={{alignItems:'center',gap:5}}>
-    <View style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?P.clay:future?'transparent':P.soft,borderWidth:isToday&&!on?2:0,borderColor:P.clay}}>
-     {on?<Ic n="checkmark" s={16} c="#fff"/>:null}
+    <View style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?'#D98A1E':future?'transparent':P.soft,borderWidth:isToday&&!on?2:future?1:0,borderColor:isToday?'#D98A1E':P.line}}>
+     {on?<Ic n="sunny" s={16} c="#fff"/>:null}
     </View>
-    <M style={{fontSize:12,color:isToday?P.ink:P.mut,fontWeight:isToday?'600':'400'}}>{l}</M>
+    <M style={{fontSize:12,color:isToday?P.ink:P.mut,fontWeight:isToday?'700':'400'}}>{l}</M>
    </View>})}
  </View>
 }
 
-function PathNode({state,icon,label,offset,bubble,color,edge,onPress}){
- const{P}=useContext(Ctx),pulse=useRef(new Animated.Value(0)).current,current=state==='current';
- useEffect(()=>{if(!current)return;const loop=Animated.loop(Animated.sequence([Animated.timing(pulse,{toValue:1,duration:1100,useNativeDriver:true}),Animated.timing(pulse,{toValue:0,duration:1100,useNativeDriver:true})]));loop.start();return()=>loop.stop()},[current,pulse]);
- const size=current?72:62,locked=state==='locked',bg=locked?P.soft:color,shade=locked?P.line:edge;
- return<View style={{alignItems:'center',marginTop:bubble?6:14,transform:[{translateX:offset}]}}>
-  {bubble&&<View style={{alignItems:'center',marginBottom:8}}>
-   <View style={{backgroundColor:P.card,borderColor:P.line,borderWidth:1.5,borderRadius:14,paddingVertical:7,paddingHorizontal:14}}><T style={{fontSize:13,fontWeight:'700',color:color,letterSpacing:.3}}>{bubble}</T></View>
-   <View style={{width:12,height:12,backgroundColor:P.card,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:P.line,transform:[{rotate:'45deg'}],marginTop:-7}}/>
+/* A chunky button with a coloured base, used for nodes and big actions */
+function Chunky({color,edge,onPress,disabled,style,children,label,radius=18}){
+ return<Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
+  style={({pressed})=>[{backgroundColor:color,borderRadius:radius,borderBottomWidth:pressed?1:5,borderColor:edge,marginTop:pressed?4:0,marginBottom:pressed?0:0,alignItems:'center',justifyContent:'center',opacity:disabled?.45:1},style]}>{children}</Pressable>
+}
+
+function PathNode({state,icon,title,offset,bubble,unit,onPress,guide}){
+ const{P}=useContext(Ctx),pulse=useRef(new Animated.Value(0)).current,current=state==='current',locked=state==='locked',done=state==='done';
+ useEffect(()=>{if(!current)return;const loop=Animated.loop(Animated.sequence([Animated.timing(pulse,{toValue:1,duration:1200,useNativeDriver:true}),Animated.timing(pulse,{toValue:0,duration:1200,useNativeDriver:true})]));loop.start();return()=>loop.stop()},[current,pulse]);
+ const size=current?76:64;
+ return<View style={{alignItems:'center',marginTop:bubble?4:12,width:170,transform:[{translateX:offset}]}}>
+  {bubble&&<View style={{alignItems:'center',marginBottom:6}}>
+   <View style={{backgroundColor:unit.color,borderRadius:12,paddingVertical:7,paddingHorizontal:14}}><T style={{fontSize:13,fontWeight:'800',color:'#fff',letterSpacing:.6}}>{bubble}</T></View>
+   <View style={{width:12,height:12,backgroundColor:unit.color,transform:[{rotate:'45deg'}],marginTop:-7}}/>
   </View>}
-  <View style={{width:size+16,height:size+16,alignItems:'center',justifyContent:'center'}}>
-   {current&&<Animated.View pointerEvents="none" style={{position:'absolute',width:size+16,height:size+16,borderRadius:(size+16)/2,borderWidth:3,borderColor:color,opacity:pulse.interpolate({inputRange:[0,1],outputRange:[.25,.7]}),transform:[{scale:pulse.interpolate({inputRange:[0,1],outputRange:[.94,1.04]})}]}}/>}
-   <Pressable accessibilityRole="button" accessibilityLabel={`${label}${state==='done'?', completed':locked?', locked':', start'}`} accessibilityState={{disabled:locked}} disabled={locked} onPress={onPress}
-    style={({pressed})=>({width:size,height:size,borderRadius:size/2,backgroundColor:bg,borderBottomWidth:pressed?2:6,borderColor:shade,marginTop:pressed?4:0,alignItems:'center',justifyContent:'center'})}>
-    <Ic n={state==='done'?'checkmark':locked?'lock-closed':icon} s={current?30:26} c={locked?P.mut:'#fff'}/>
-   </Pressable>
+  <View style={{width:size+18,height:size+18,alignItems:'center',justifyContent:'center'}}>
+   {current&&<Animated.View pointerEvents="none" style={{position:'absolute',width:size+18,height:size+18,borderRadius:(size+18)/2,borderWidth:4,borderColor:unit.color,opacity:pulse.interpolate({inputRange:[0,1],outputRange:[.2,.6]}),transform:[{scale:pulse.interpolate({inputRange:[0,1],outputRange:[.92,1.05]})}]}}/>}
+   {done&&<View pointerEvents="none" style={{position:'absolute',top:-2,right:2}}><Star8 size={22} color="#D98A1E"/></View>}
+   <Chunky label={`${title}${done?', completed':locked?', locked':', start'}${guide?', practice':''}`} disabled={locked} onPress={onPress} radius={size/2} color={locked?P.soft:unit.color} edge={locked?P.line:unit.edge} style={{width:size,height:size,opacity:1}}>
+    <Ic n={done?'checkmark':locked?'lock-closed':icon} s={current?32:26} c={locked?P.mut:'#fff'}/>
+   </Chunky>
+  </View>
+  <T numberOfLines={2} style={{fontSize:13,lineHeight:17,textAlign:'center',marginTop:4,color:locked?P.mut:P.ink,fontWeight:current?'700':'500'}}>{title}</T>
+  {guide&&!locked&&<M style={{fontSize:12,marginTop:1}}>Practice</M>}
+ </View>
+}
+
+function UnitBanner({unit,index,open,doneCount}){
+ const{P}=useContext(Ctx),total=unit.lessons.length,complete=doneCount===total;
+ return<View style={{borderRadius:24,overflow:'hidden',backgroundColor:unit.color,minHeight:150}}>
+  <Image source={unit.image} accessible={false} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%',opacity:open?1:.35}}/>
+  <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,bottom:0,backgroundColor:unit.edge,opacity:open?.62:.82}}/>
+  <View pointerEvents="none" style={{position:'absolute',right:-18,top:-18}}><Star8 size={96} color="#fff" opacity={.12}/></View>
+  <View style={{padding:18,flex:1,justifyContent:'flex-end',minHeight:150}}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+    <View style={{paddingHorizontal:10,paddingVertical:4,borderRadius:99,backgroundColor:'#FFFFFF2E'}}><T style={{color:'#fff',fontSize:12,fontWeight:'700'}}>Unit {index+1}</T></View>
+    {complete&&<View style={{flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:10,paddingVertical:4,borderRadius:99,backgroundColor:'#D98A1E'}}><Ic n="star" s={12} c="#fff"/><T style={{color:'#fff',fontSize:12,fontWeight:'700'}}>Complete</T></View>}
+    {!open&&<View style={{flexDirection:'row',alignItems:'center',gap:4,paddingHorizontal:10,paddingVertical:4,borderRadius:99,backgroundColor:'#00000040'}}><Ic n="lock-closed" s={12} c="#fff"/><T style={{color:'#fff',fontSize:12,fontWeight:'700'}}>Locked</T></View>}
+   </View>
+   <T serif style={{color:'#fff',fontSize:26,lineHeight:31,marginTop:8}}>{unit.title}</T>
+   <T style={{color:'#FFFFFFE0',fontSize:14,marginTop:2}}>{unit.sub}</T>
+   <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:12}}>
+    <View style={{flex:1,height:8,borderRadius:4,backgroundColor:'#FFFFFF38',overflow:'hidden'}}><View style={{width:`${doneCount/total*100}%`,height:8,borderRadius:4,backgroundColor:'#fff'}}/></View>
+    <T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>{doneCount}/{total}</T>
+   </View>
   </View>
  </View>
 }
 
 function LearnPath(){
- const{P,s,now,openGuide,setLearnView,up}=useContext(Ctx),st=pst(s.loc,new Date(now)),pn=(st.cur||st.next).n;
+ const{P,s,now,openLesson,setLearnView}=useContext(Ctx);
  const[topicsOpen,setTopicsOpen]=useState(false);
- const total=UNITS.reduce((n,u)=>n+unitSteps(u).length,0),completed=UNITS.reduce((n,u)=>n+unitProgress(u,s),0);
+ const doneTotal=FLAT.filter(l=>lessonDone(l,s)).length;
  const streak=streakOf(s.days,now),learnedToday=(s.days||[]).includes(dayKey(new Date(now)));
- const unitDone=u=>unitProgress(u,s)>=unitSteps(u).length;
- const unlocked=(u,i)=>i===0||unitDone(UNITS[i-1])||unitProgress(u,s)>0;
- const activeIndex=UNITS.findIndex((u,i)=>unlocked(u,i)&&!unitDone(u));
- const openStep=(u,i)=>{if(u.kind==='quran'){up({quranVerse:i});setLearnView('quran')}else openGuide(u.id,pn,i)};
+ const next=FLAT.find(l=>!lessonDone(l,s)&&lessonOpen(l,s));
  const openTopic=slug=>Linking.openURL(`https://www.revertguide.com/en/topics${slug?`/${slug}`:''}`).catch(()=>Alert.alert('Unable to open topic','Please try again.'));
- const active=activeIndex>=0?UNITS[activeIndex]:null,activeStep=active?unitProgress(active,s):0;
  let offsetIndex=0;
  return<View>
-  <T serif style={{fontSize:30,lineHeight:36}}>Grow in faith</T>
-  <M style={{fontSize:14,lineHeight:20,marginTop:4,color:P.mut}}>One small step at a time. There’s no rush.</M>
+  <View style={{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'}}>
+   <View style={{flex:1}}>
+    <T serif style={{fontSize:32,lineHeight:38}}>Grow in faith</T>
+    <M style={{fontSize:15,lineHeight:21,marginTop:2}}>One small step at a time. There’s no rush.</M>
+   </View>
+   <Star8 size={34} color={P.clay} opacity={.85}/>
+  </View>
 
-  <Card style={{marginTop:16,padding:16}}>
+  <Card style={{marginTop:16,padding:16,borderRadius:24}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-    <View style={{width:46,height:46,borderRadius:23,backgroundColor:streak?'#F6E3C8':P.soft,alignItems:'center',justifyContent:'center'}}><Ic n={streak?'sunny':'sunny-outline'} s={24} c={streak?'#B5701A':P.mut}/></View>
+    <View style={{width:50,height:50,borderRadius:25,backgroundColor:streak?'#F8E6C9':P.soft,alignItems:'center',justifyContent:'center'}}><Ic n={streak?'sunny':'sunny-outline'} s={27} c={streak?'#D98A1E':P.mut}/></View>
     <View style={{flex:1}}>
-     <T style={{fontSize:17,fontWeight:'700'}}>{streak?`${streak} ${streak===1?'day':'days'} in a row`:'Start your rhythm'}</T>
-     <M style={{fontSize:13,lineHeight:18,marginTop:1}}>{learnedToday?'You learned something today. Well done.':streak?'One step today keeps it going.':'Any small step counts.'}</M>
+     <T style={{fontSize:18,fontWeight:'700'}}>{streak?`${streak} ${streak===1?'day':'days'} in a row`:'Start your rhythm'}</T>
+     <M style={{fontSize:14,lineHeight:19,marginTop:1}}>{learnedToday?'You learned something today. Well done.':streak?'One lesson today keeps it going.':'Any small step counts.'}</M>
     </View>
-    <View style={{alignItems:'flex-end'}}><T style={{fontSize:17,fontWeight:'700',color:P.clay}}>{completed}</T><M style={{fontSize:12}}>of {total} steps</M></View>
+    <View style={{alignItems:'center',paddingLeft:4}}><T style={{fontSize:20,fontWeight:'800',color:P.clay}}>{doneTotal}</T><M style={{fontSize:12}}>of {FLAT.length}</M></View>
    </View>
    <WeekRhythm days={s.days} now={now}/>
   </Card>
 
-  {active&&<Pressable accessibilityRole="button" accessibilityLabel={`Continue: ${unitSteps(active)[activeStep].t}`} onPress={()=>openStep(active,activeStep)} style={({pressed})=>({marginTop:14,backgroundColor:active.color,borderRadius:22,borderBottomWidth:pressed?2:6,borderColor:active.edge,padding:16,flexDirection:'row',alignItems:'center',gap:12,marginBottom:pressed?4:0,transform:[{translateY:pressed?4:0}]})}>
-   <View style={{flex:1}}>
-    <T style={{color:'#FFFFFFCC',fontSize:12,fontWeight:'600',letterSpacing:.4}}>UP NEXT · {active.title}</T>
-    <T serif style={{color:'#fff',fontSize:20,lineHeight:26,marginTop:3}}>{unitSteps(active)[activeStep].t}</T>
-   </View>
-   <View style={{width:44,height:44,borderRadius:22,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><Ic n="play" s={20} c={active.color}/></View>
-  </Pressable>}
-
-  {UNITS.map((u,ui)=>{
-   const steps=unitSteps(u),p=unitProgress(u,s),open=unlocked(u,ui),done=unitDone(u);
-   return<View key={u.id} style={{marginTop:28}}>
-    <View style={{backgroundColor:open?u.color:P.soft,borderRadius:20,padding:16,flexDirection:'row',alignItems:'center',gap:12}}>
-     <View style={{flex:1}}>
-      <T style={{fontSize:12,fontWeight:'700',letterSpacing:.6,color:open?'#FFFFFFCC':P.mut}}>UNIT {ui+1}{done?' · COMPLETE':''}</T>
-      <T style={{fontSize:19,fontWeight:'700',color:open?'#fff':P.ink,marginTop:2}}>{u.title}</T>
-      <T style={{fontSize:14,color:open?'#FFFFFFD9':P.mut,marginTop:2}}>{u.sub} · {p}/{steps.length}</T>
-     </View>
-     {open&&<Pressable accessibilityRole="button" accessibilityLabel={`Review ${u.title} from the start`} onPress={()=>openStep(u,0)} style={{width:44,height:44,borderRadius:14,borderWidth:2,borderColor:'#FFFFFF66',alignItems:'center',justifyContent:'center'}}><Ic n="book-outline" s={20} c="#fff"/></Pressable>}
+  {next?<Pressable accessibilityRole="button" accessibilityLabel={`Up next: ${next.title}`} onPress={()=>openLesson(next.id)} style={({pressed})=>({marginTop:14,borderRadius:24,overflow:'hidden',backgroundColor:next.unit.color,borderBottomWidth:pressed?1:6,borderColor:next.unit.edge,transform:[{translateY:pressed?5:0}]})}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:14,padding:14}}>
+    <View style={{width:64,height:64,borderRadius:18,overflow:'hidden',backgroundColor:next.unit.edge}}><Image source={next.unit.image} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/></View>
+    <View style={{flex:1}}>
+     <T style={{color:'#FFFFFFCC',fontSize:13,fontWeight:'600'}}>Up next · {next.unit.title}</T>
+     <T serif style={{color:'#fff',fontSize:20,lineHeight:25,marginTop:2}}>{next.title}</T>
+     <T style={{color:'#FFFFFFCC',fontSize:13,marginTop:3}}>{next.kind==='guide'?'Practice':`${next.cards.length} cards`} · {next.min} min</T>
     </View>
-    {!open?<View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:16,paddingTop:12}}><Ic n="lock-closed-outline" s={15} c={P.mut}/><M style={{fontSize:13}}>{steps.length} steps · opens after {UNITS[ui-1].title.toLowerCase()}</M></View>:
-    <View style={{alignItems:'center',paddingTop:6}}>
-     {steps.map((step,i)=>{
-      const state=done||i<p?'done':open&&i===p?'current':'locked',isActive=state==='current'&&ui===activeIndex;
-      const offset=PATH_OFFSETS[offsetIndex++%PATH_OFFSETS.length];
-      return<PathNode key={i} state={state} icon={u.icon} label={`${u.title}, step ${i+1}: ${step.t}`} offset={offset} bubble={isActive?(p>0?'CONTINUE':'START'):null} color={u.color} edge={u.edge} onPress={()=>openStep(u,i)}/>
+    <View style={{width:46,height:46,borderRadius:23,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><Ic n="play" s={22} c={next.unit.color}/></View>
+   </View>
+  </Pressable>:<Card style={{marginTop:14,alignItems:'center',padding:20,backgroundColor:P.soft}}><Star8 size={40} color="#D98A1E"/><T serif style={{fontSize:22,marginTop:8}}>You’ve finished the path</T><M style={{fontSize:14,textAlign:'center',marginTop:4}}>Revisit any lesson below, or keep exploring the guides.</M></Card>}
+
+  {COURSE.map((u,ui)=>{
+   const doneCount=u.lessons.filter(l=>lessonDone(l,s)).length,open=u.lessons.some(l=>lessonOpen(findLesson(l.id),s));
+   return<View key={u.id} style={{marginTop:ui?34:28}}>
+    {ui>0&&<View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:18,paddingHorizontal:30}}><View style={{flex:1,height:1,backgroundColor:P.line}}/><Star8 size={14} color={P.mut} opacity={.6}/><View style={{flex:1,height:1,backgroundColor:P.line}}/></View>}
+    <UnitBanner unit={u} index={ui} open={open} doneCount={doneCount}/>
+    {open?<View style={{alignItems:'center',paddingTop:10}}>
+     {u.lessons.map(l=>{
+      const fl=findLesson(l.id),d=lessonDone(fl,s),o=lessonOpen(fl,s),state=d?'done':o?'current':'locked',isNext=next&&next.id===l.id;
+      return<PathNode key={l.id} state={state==='current'&&!isNext?'open':state} icon={l.icon} title={l.title} offset={PATH_OFFSETS[offsetIndex++%PATH_OFFSETS.length]} bubble={isNext?'START':null} unit={u} guide={l.kind==='guide'} onPress={()=>openLesson(l.id)}/>
      })}
-    </View>}
+    </View>:<View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:8,paddingTop:12}}><Ic n="lock-closed-outline" s={15} c={P.mut}/><M style={{fontSize:14}}>{u.lessons.length} lessons · opens after “{COURSE[ui-1].title}”</M></View>}
    </View>
   })}
 
-  <Card style={{marginTop:30,padding:16,flexDirection:'row',alignItems:'center',gap:12,backgroundColor:P.soft}}>
-   <View style={{width:44,height:44,borderRadius:22,backgroundColor:P.card,alignItems:'center',justifyContent:'center'}}><Ic n="chatbubbles-outline" s={20} c={P.clay}/></View>
-   <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>Stuck on something?</T><M style={{fontSize:13,lineHeight:18}}>Ask privately. Reviewed answers from the community.</M></View>
-   <Pressable accessibilityRole="button" onPress={()=>setLearnView('questions')} style={{minHeight:44,justifyContent:'center',paddingHorizontal:14,borderRadius:99,backgroundColor:P.clay}}><T style={{color:'#fff',fontWeight:'600',fontSize:14}}>Ask</T></Pressable>
+  <Card style={{marginTop:34,padding:16,flexDirection:'row',alignItems:'center',gap:12,backgroundColor:P.soft,borderRadius:22}}>
+   <View style={{width:46,height:46,borderRadius:23,backgroundColor:P.card,alignItems:'center',justifyContent:'center'}}><Ic n="chatbubbles-outline" s={21} c={P.clay}/></View>
+   <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'700'}}>Stuck on something?</T><M style={{fontSize:14,lineHeight:19}}>Ask privately. Answers are reviewed before they’re shared.</M></View>
+   <Pressable accessibilityRole="button" onPress={()=>setLearnView('questions')} style={{minHeight:44,justifyContent:'center',paddingHorizontal:16,borderRadius:99,backgroundColor:P.clay}}><T style={{color:'#fff',fontWeight:'700',fontSize:14}}>Ask</T></Pressable>
   </Card>
 
   <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:26,marginBottom:10,minHeight:44}}>
-   <View><T style={{fontSize:18,fontWeight:'700'}}>Keep exploring</T><M style={{fontSize:13}}>Guides for every part of your journey</M></View>
-   <View style={{flexDirection:'row',alignItems:'center',gap:7}}><M style={{fontSize:13}}>{LEARN_TOPICS.length} guides</M><Ic n={topicsOpen?'chevron-up':'chevron-down'} s={18} c={P.mut}/></View>
+   <View><T style={{fontSize:18,fontWeight:'700'}}>Keep exploring</T><M style={{fontSize:14}}>In-depth guides from Revert Guide</M></View>
+   <View style={{flexDirection:'row',alignItems:'center',gap:7}}><M style={{fontSize:14}}>{LEARN_TOPICS.length}</M><Ic n={topicsOpen?'chevron-up':'chevron-down'} s={18} c={P.mut}/></View>
   </Pressable>
   {topicsOpen&&<Card style={{paddingVertical:0,paddingHorizontal:13,marginTop:0,borderRadius:20}}>
    {LEARN_TOPICS.map(([slug,title,description],i)=><Pressable key={slug} accessibilityRole="link" onPress={()=>openTopic(slug)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:12,borderTopWidth:i?1:0,borderColor:P.line}}>
@@ -397,7 +433,129 @@ function LearnPath(){
    </Pressable>)}
    <Pressable accessibilityRole="link" onPress={()=>openTopic('')} style={{paddingVertical:14,alignItems:'center',borderTopWidth:1,borderColor:P.line}}><T style={{fontSize:14,color:P.clay,fontWeight:'600'}}>Visit all Revert Guide topics</T></Pressable>
   </Card>}
-  <M style={{textAlign:'center',fontSize:13,lineHeight:19,marginTop:18,paddingHorizontal:10,marginBottom:8}}>Small differences between schools of thought are normal. Follow what your local mosque teaches.</M>
+  <M style={{textAlign:'center',fontSize:13,lineHeight:19,marginTop:18,paddingHorizontal:10,marginBottom:8}}>Lessons follow mainstream Sunni teaching. Small differences between schools of thought are normal, so follow what your local mosque teaches.</M>
+ </View>
+}
+
+/* ---------- Lesson player ---------- */
+function LessonPlayer({lessonId,close}){
+ const{P,s,up,now}=useContext(Ctx),ins=useSafeAreaInsets();
+ const lesson=lessonId?findLesson(lessonId):null;
+ const[queue,setQueue]=useState([]),[pos,setPos]=useState(0),[pick,setPick]=useState(null),[result,setResult]=useState(null),[stats,setStats]=useState({right:0,wrong:0}),[finished,setFinished]=useState(false),[startedAt,setStartedAt]=useState(Date.now());
+ const panel=useRef(new Animated.Value(0)).current,enter=useRef(new Animated.Value(1)).current,bar=useRef(new Animated.Value(0)).current;
+ useEffect(()=>{if(lesson&&lesson.kind==='lesson'){setQueue(lesson.cards.map((_,i)=>i));setPos(0);setPick(null);setResult(null);setStats({right:0,wrong:0});setFinished(false);setStartedAt(Date.now());panel.setValue(0)}},[lessonId]);
+ useEffect(()=>{if(queue.length)Animated.timing(bar,{toValue:finished?1:pos/queue.length,duration:350,useNativeDriver:false}).start()},[pos,queue.length,finished,bar]);
+ useEffect(()=>()=>Speech.stop(),[]);
+ if(!lesson||lesson.kind!=='lesson')return null;
+ const u=lesson.unit,card=lesson.cards[queue[pos]],dark=P.bg===DARK.bg;
+ if(!card&&!finished)return null;
+ const okBg=dark?'#1F3320':'#E4F1DF',noBg=dark?'#3A211B':'#FBE4DD';
+ const animateIn=()=>{enter.setValue(0);Animated.timing(enter,{toValue:1,duration:260,useNativeDriver:true}).start()};
+ const advance=()=>{Animated.timing(panel,{toValue:0,duration:160,useNativeDriver:true}).start();setPick(null);setResult(null);
+  if(pos+1>=queue.length){setFinished(true);return}
+  setPos(pos+1);animateIn()};
+ const check=()=>{if(pick==null)return;const right=card.type==='tf'?pick===card.answer:pick===card.answer;
+  setResult(right?'right':'wrong');setStats(x=>right?{...x,right:x.right+1}:{...x,wrong:x.wrong+1});
+  if(!right){Vibration.vibrate(20);setQueue(q=>q.filter(i=>i===queue[pos]).length<2?[...q,queue[pos]]:q)}
+  Animated.spring(panel,{toValue:1,friction:8,useNativeDriver:true}).start()};
+ const finish=()=>{const accuracy=stats.right+stats.wrong?Math.round(stats.right/(stats.right+stats.wrong)*100):100;
+  up(o=>({lessons:{...(o.lessons||{}),[lesson.id]:{done:true,best:Math.max(accuracy,((o.lessons||{})[lesson.id]||{}).best||0),at:Date.now()}},days:withToday(o.days)}));close()};
+ const isQuiz=card&&card.type!=='read';
+ const answerText=card&&(card.type==='tf'?(card.answer?'True':'False'):card.type==='choice'?card.options[card.answer]:'');
+ const accuracy=stats.right+stats.wrong?Math.round(stats.right/(stats.right+stats.wrong)*100):100;
+ const mins=Math.max(1,Math.round((Date.now()-startedAt)/6e4));
+ const unitWillComplete=u.lessons.every(l=>l.id===lesson.id||lessonDone(findLesson(l.id),s));
+ return<Modal visible animationType="slide" onRequestClose={close}>
+  <View style={{flex:1,backgroundColor:P.bg,paddingTop:ins.top+10}}>
+   {finished?<FinishScreen unit={u} lesson={lesson} accuracy={accuracy} mins={mins} streak={streakOf(withToday(s.days),now)} unitDone={unitWillComplete} onDone={finish}/>:<>
+   <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:18,paddingBottom:8}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={close} hitSlop={10} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><Ic n="close" s={28} c={P.mut}/></Pressable>
+    <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:queue.length,now:pos}} style={{flex:1,height:16,borderRadius:8,backgroundColor:P.line,overflow:'hidden'}}>
+     <Animated.View style={{height:16,borderRadius:8,backgroundColor:u.color,width:bar.interpolate({inputRange:[0,1],outputRange:['0%','100%']})}}>
+      <View style={{position:'absolute',left:8,right:8,top:4,height:4,borderRadius:2,backgroundColor:'#FFFFFF55'}}/>
+     </Animated.View>
+    </View>
+   </View>
+   <ScrollView contentContainerStyle={{padding:22,paddingBottom:180}} showsVerticalScrollIndicator={false}>
+    <Animated.View style={{opacity:enter,transform:[{translateY:enter.interpolate({inputRange:[0,1],outputRange:[18,0]})}]}}>
+     {card.type==='read'?<ReadCard card={card} unit={u}/>:<QuizCard card={card} unit={u} pick={pick} setPick={result?()=>{}:setPick} result={result}/>}
+    </Animated.View>
+   </ScrollView>
+   <View style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:20,paddingTop:14,paddingBottom:18+ins.bottom,borderTopWidth:1,borderColor:P.line,backgroundColor:P.bg}}>
+    {isQuiz?<Chunky label={pick==null?'Choose an answer to check':'Check answer'} disabled={pick==null} onPress={check} color={pick==null?P.line:u.color} edge={pick==null?P.line:u.edge} style={{minHeight:54}}><T style={{color:pick==null?P.mut:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CHECK</T></Chunky>
+    :<Chunky label="Continue" onPress={advance} color={u.color} edge={u.edge} style={{minHeight:54}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>}
+   </View>
+   {result&&<Animated.View accessibilityLiveRegion="polite" style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:20,paddingTop:18,paddingBottom:18+ins.bottom,backgroundColor:result==='right'?okBg:noBg,borderTopLeftRadius:24,borderTopRightRadius:24,transform:[{translateY:panel.interpolate({inputRange:[0,1],outputRange:[260,0]})}]}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+     <View style={{width:36,height:36,borderRadius:18,backgroundColor:result==='right'?OK_GREEN:NO_RED,alignItems:'center',justifyContent:'center'}}><Ic n={result==='right'?'checkmark':'refresh'} s={20} c="#fff"/></View>
+     <T style={{fontSize:20,fontWeight:'800',color:result==='right'?OK_GREEN:NO_RED}}>{result==='right'?['Well done!','That’s right!','Masha’Allah!'][pos%3]:'Not quite'}</T>
+    </View>
+    {result==='wrong'&&<T style={{fontSize:15,fontWeight:'700',marginTop:10,color:dark?'#F2C6BA':NO_EDGE}}>Answer: {answerText}</T>}
+    <T style={{fontSize:15,lineHeight:22,marginTop:6,color:dark?'#E9E2DA':'#3B302A'}}>{card.why}{result==='wrong'?' You’ll see this one again.':''}</T>
+    <Chunky label="Continue" onPress={advance} color={result==='right'?OK_GREEN:NO_RED} edge={result==='right'?OK_EDGE:NO_EDGE} style={{minHeight:54,marginTop:16}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>
+   </Animated.View>}
+   </>}
+  </View>
+ </Modal>
+}
+
+function ReadCard({card,unit}){
+ const{P}=useContext(Ctx);
+ return<View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:6,marginBottom:10}}><Ic n="book-outline" s={16} c={unit.color}/><T style={{fontSize:13,fontWeight:'700',color:unit.color}}>Read</T></View>
+  <T serif style={{fontSize:30,lineHeight:37}}>{card.title}</T>
+  {card.body.split('\n\n').map((para,i)=><T key={i} style={{fontSize:18,lineHeight:28,marginTop:14,color:P.ink}}>{para}</T>)}
+  {card.ar&&<View style={{marginTop:22,borderRadius:22,borderWidth:2,borderColor:P.line,borderBottomWidth:5,backgroundColor:P.card,padding:20,alignItems:'center'}}>
+   <T style={{fontSize:32,lineHeight:54,textAlign:'center',writingDirection:'rtl'}}>{card.ar}</T>
+   <T serif style={{fontSize:16,fontStyle:'italic',color:unit.color,marginTop:6,textAlign:'center'}}>{card.tr}</T>
+   <T style={{fontSize:15,lineHeight:22,color:P.mut,marginTop:6,textAlign:'center'}}>{card.en}</T>
+   <Pressable accessibilityRole="button" accessibilityLabel="Listen to the Arabic" onPress={()=>{Speech.stop();Speech.speak(card.ar,{language:'ar-SA',rate:.7})}} style={{marginTop:14,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:16,minHeight:44,borderRadius:99,backgroundColor:tint(unit.color,.12)}}><Ic n="volume-high" s={18} c={unit.color}/><T style={{fontSize:14,fontWeight:'700',color:unit.color}}>Listen</T></Pressable>
+  </View>}
+  {card.tip&&<View style={{marginTop:22,flexDirection:'row',gap:12,padding:16,borderRadius:18,backgroundColor:tint(unit.color,.1)}}>
+   <Ic n="bulb-outline" s={20} c={unit.color}/><T style={{flex:1,fontSize:15,lineHeight:22,writingDirection:'ltr',textAlign:'left'}}>{card.tip}</T>
+  </View>}
+ </View>
+}
+
+function QuizCard({card,unit,pick,setPick,result}){
+ const{P}=useContext(Ctx),dark=P.bg===DARK.bg;
+ const opts=card.type==='tf'?[[true,'True','checkmark-circle-outline'],[false,'False','close-circle-outline']]:card.options.map((o,i)=>[i,o,null]);
+ return<View>
+  <View style={{flexDirection:'row',alignItems:'center',gap:6,marginBottom:10}}><Ic n="help-circle-outline" s={16} c={unit.color}/><T style={{fontSize:13,fontWeight:'700',color:unit.color}}>{card.type==='tf'?'True or false?':'Choose the right answer'}</T></View>
+  <T style={{fontSize:24,lineHeight:31,fontWeight:'700'}}>{card.q}</T>
+  <View style={{marginTop:22,gap:12,flexDirection:card.type==='tf'?'row':'column'}}>
+   {opts.map(([value,label,icon],i)=>{
+    const on=pick===value,isAnswer=value===card.answer,showRight=result&&isAnswer,showWrong=result==='wrong'&&on;
+    const border=showRight?OK_GREEN:showWrong?NO_RED:on?unit.color:P.line;
+    const bg=showRight?(dark?'#1F3320':'#E4F1DF'):showWrong?(dark?'#3A211B':'#FBE4DD'):on?tint(unit.color,.1):P.card;
+    return<Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{checked:on}} onPress={()=>setPick(value)} style={({pressed})=>({flex:card.type==='tf'?1:undefined,minHeight:card.type==='tf'?110:58,borderRadius:18,borderWidth:2,borderBottomWidth:pressed?2:5,borderColor:border,backgroundColor:bg,paddingHorizontal:16,paddingVertical:14,flexDirection:card.type==='tf'?'column':'row',alignItems:'center',justifyContent:card.type==='tf'?'center':'flex-start',gap:12,marginTop:pressed?3:0})}>
+     {card.type==='tf'?<Ic n={icon} s={34} c={on||showRight?border:P.mut}/>:<View style={{width:30,height:30,borderRadius:9,borderWidth:2,borderColor:on||showRight?border:P.line,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:13,fontWeight:'700',color:on||showRight?border:P.mut}}>{i+1}</T></View>}
+     <T style={{flex:card.type==='tf'?undefined:1,fontSize:17,lineHeight:23,fontWeight:card.type==='tf'?'800':'500',color:showRight?OK_GREEN:showWrong?NO_RED:P.ink}}>{label}</T>
+    </Pressable>})}
+  </View>
+ </View>
+}
+
+function FinishScreen({unit,lesson,accuracy,mins,streak,unitDone,onDone}){
+ const{P}=useContext(Ctx),ins=useSafeAreaInsets(),pop=useRef(new Animated.Value(0)).current,spin=useRef(new Animated.Value(0)).current;
+ useEffect(()=>{Animated.spring(pop,{toValue:1,friction:4,tension:60,useNativeDriver:true}).start();Animated.loop(Animated.timing(spin,{toValue:1,duration:18000,useNativeDriver:true})).start()},[pop,spin]);
+ const line=accuracy===100?'Every answer right. Masha’Allah!':accuracy>=70?'Lovely work. Keep going at your own pace.':'Every step counts. Review it any time.';
+ return<View style={{flex:1,paddingHorizontal:22,paddingBottom:18+ins.bottom}}>
+  <View style={{flex:1,alignItems:'center',justifyContent:'center'}}>
+   <View style={{width:210,height:210,alignItems:'center',justifyContent:'center'}}>
+    <Animated.View style={{position:'absolute',transform:[{rotate:spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})}]}}><Star8 size={210} color={unit.color} opacity={.14}/></Animated.View>
+    <Animated.View style={{width:120,height:120,borderRadius:60,backgroundColor:unit.color,borderBottomWidth:8,borderColor:unit.edge,alignItems:'center',justifyContent:'center',transform:[{scale:pop}]}}><Ic n={unitDone?'trophy':'star'} s={56} c="#fff"/></Animated.View>
+   </View>
+   <T serif style={{fontSize:34,lineHeight:40,marginTop:6,textAlign:'center'}}>{unitDone?'Unit complete!':'Lesson complete!'}</T>
+   <M style={{fontSize:16,lineHeight:23,textAlign:'center',marginTop:6,paddingHorizontal:10}}>{unitDone?`You finished “${unit.title}”. `:`“${lesson.title}” is done. `}{line}</M>
+   <View style={{flexDirection:'row',gap:10,marginTop:24,alignSelf:'stretch'}}>
+    {[['Accuracy',`${accuracy}%`,'checkmark-done',OK_GREEN],['Time',`${mins} min`,'time','#2E5A78'],['In a row',`${streak} ${streak===1?'day':'days'}`,'sunny','#D98A1E']].map(([k,v,ic,c])=><View key={k} style={{flex:1,borderRadius:18,borderWidth:2,borderColor:c,overflow:'hidden',backgroundColor:P.card}}>
+     <View style={{backgroundColor:c,paddingVertical:5,alignItems:'center'}}><T style={{color:'#fff',fontSize:12,fontWeight:'800',letterSpacing:.4}}>{k.toUpperCase()}</T></View>
+     <View style={{paddingVertical:12,alignItems:'center',flexDirection:'row',justifyContent:'center',gap:5}}><Ic n={ic} s={17} c={c}/><T style={{fontSize:17,fontWeight:'800',color:c}}>{v}</T></View>
+    </View>)}
+   </View>
+  </View>
+  <Chunky label="Continue" onPress={onDone} color={unit.color} edge={unit.edge} style={{minHeight:54}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>
  </View>
 }
 
@@ -405,19 +563,15 @@ function Celebrate({info,close}){
  const{P,s,now}=useContext(Ctx),scale=useRef(new Animated.Value(.6)).current;
  useEffect(()=>{if(info){scale.setValue(.6);Animated.spring(scale,{toValue:1,friction:4,useNativeDriver:true}).start()}},[info,scale]);
  if(!info)return null;
- const u=UNITS.find(x=>x.id===info.id)||UNITS[0],streak=streakOf(s.days,now),steps=unitSteps(u).length;
+ const streak=streakOf(s.days,now);
  return<Sheet open={!!info} onClose={close}>
   <View style={{alignItems:'center',paddingTop:8}}>
-   <Animated.View style={{width:96,height:96,borderRadius:48,backgroundColor:u.color,borderBottomWidth:6,borderColor:u.edge,alignItems:'center',justifyContent:'center',transform:[{scale}]}}><Ic n="checkmark" s={48} c="#fff"/></Animated.View>
-   <T serif style={{fontSize:28,lineHeight:34,marginTop:16,textAlign:'center'}}>{info.unit?'Unit complete':'Lesson complete'}</T>
-   <M style={{fontSize:15,lineHeight:21,textAlign:'center',marginTop:4,paddingHorizontal:12}}>You finished {u.title.toLowerCase()}. May Allah make it easy for you.</M>
+   <Animated.View style={{width:96,height:96,borderRadius:48,backgroundColor:info.color,borderBottomWidth:6,borderColor:info.edge,alignItems:'center',justifyContent:'center',transform:[{scale}]}}><Ic n="star" s={46} c="#fff"/></Animated.View>
+   <T serif style={{fontSize:28,lineHeight:34,marginTop:16,textAlign:'center'}}>Practice complete</T>
+   <M style={{fontSize:15,lineHeight:21,textAlign:'center',marginTop:4,paddingHorizontal:12}}>You finished “{info.title}”. May Allah make it easy for you.</M>
   </View>
-  <View style={{flexDirection:'row',gap:10}}>
-   {[[`${steps}`,'steps learned','checkmark-done',u.color],[`${streak}`,streak===1?'day in a row':'days in a row','sunny','#B5701A']].map(([v,l,ic,c])=><View key={l} style={{flex:1,borderWidth:2,borderColor:P.line,borderRadius:18,padding:14,alignItems:'center',backgroundColor:P.card}}>
-    <Ic n={ic} s={22} c={c}/><T style={{fontSize:22,fontWeight:'700',marginTop:4}}>{v}</T><M style={{fontSize:13}}>{l}</M>
-   </View>)}
-  </View>
-  <Btn label="Continue" onPress={close} style={{minHeight:50,justifyContent:'center'}}/>
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8}}><Ic n="sunny" s={20} c="#D98A1E"/><T style={{fontSize:16,fontWeight:'700'}}>{streak} {streak===1?'day':'days'} in a row</T></View>
+  <Chunky label="Continue" onPress={close} color={info.color} edge={info.edge} style={{minHeight:54}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>
  </Sheet>
 }
 
