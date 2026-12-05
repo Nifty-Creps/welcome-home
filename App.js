@@ -811,27 +811,34 @@ function Community(){
   <T serif style={{fontSize:32,lineHeight:38}}>Community</T>
   <M style={{fontSize:15,marginTop:2}}>You’re never on your own. Come as you are.</M>
 
-  {(f==='All'||f==='Everyone')&&<View style={{marginTop:18,height:400,borderRadius:28,overflow:'hidden',backgroundColor:'#2A211B'}}>
-   <Image source={require('./assets/community-featured-social-separate-groups-card.jpg')} accessibilityLabel="Women and men sharing tea at separate tables in a welcoming community space" style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
-   <Scrim height="72%" rgb="24,16,12" max={.9}/>
-   <View style={{flex:1,padding:20,justifyContent:'space-between'}}>
-    <View style={{flexDirection:'row',gap:8}}>
-     <View style={{backgroundColor:'#D98A1E',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'700'}}>This Friday</T></View>
-     <View style={{backgroundColor:'rgba(255,255,255,.18)',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Everyone welcome · Free</T></View>
+  {(f==='All'||f==='Everyone')&&<View style={{marginTop:18,borderRadius:28,backgroundColor:P.card,borderWidth:1,borderColor:P.line,shadowColor:'#30231c',shadowOpacity:.1,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:4}}>
+   <View style={{margin:8,height:230,borderRadius:22,overflow:'hidden',backgroundColor:P.soft}}>
+    <Image source={require('./assets/community-featured-social-separate-groups-card.jpg')} accessibilityLabel="Women and men sharing tea at separate tables in a welcoming community space" style={{width:'100%',height:'100%'}} resizeMode="cover"/>
+    <View style={{position:'absolute',left:12,top:12,width:58,borderRadius:16,backgroundColor:P.card,alignItems:'center',paddingVertical:8,shadowColor:'#000',shadowOpacity:.15,shadowRadius:8,shadowOffset:{width:0,height:3}}}>
+     <T style={{fontSize:12,fontWeight:'700',color:P.clay}}>{friday.toLocaleDateString('en-GB',{month:'short'}).toUpperCase()}</T>
+     <T serif style={{fontSize:26,lineHeight:30}}>{friday.getDate()}</T>
     </View>
-    <View>
-     <T style={{color:'#FFFFFFCC',fontSize:14,fontWeight:'600'}}>{friday.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})} · 7:00pm</T>
-     <T serif style={{color:'#fff',fontSize:34,lineHeight:40,marginTop:4}}>Friday social & tea</T>
-     <T style={{color:'#FFFFFFE0',fontSize:15,lineHeight:22,marginTop:6}}>A relaxed evening at the centre in Leyton. Stay as long as you like.</T>
-     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16}}>
-      <View style={{flexDirection:'row',alignItems:'center'}}>
-       {['#C98B6F','#7FA08E','#D7AE6A','#8E7AA8'].map((color,i)=><View key={color} style={{width:30,height:30,borderRadius:15,backgroundColor:color,borderWidth:2,borderColor:'#2A211B',marginLeft:i?-9:0,alignItems:'center',justifyContent:'center'}}><Ic n="person" s={14} c="#fff"/></View>)}
-       <T style={{color:'#fff',fontSize:14,fontWeight:'600',marginLeft:10}}>{going?25:24} going</T>
-      </View>
-      <Chunky label={going?'You’re going. Tap to cancel':'I’ll come'} onPress={()=>rs('fri')} color={going?'#3E7B3A':'#fff'} edge={going?'#2B5828':'#CFC6BD'} radius={99} style={{paddingHorizontal:18,minHeight:48,flexDirection:'row',gap:6}}>
-       <Ic n={going?'checkmark-circle':'add-circle-outline'} s={19} c={going?'#fff':'#2A211B'}/><T style={{fontSize:15,fontWeight:'800',color:going?'#fff':'#2A211B'}}>{going?'Going':'I’ll come'}</T>
-      </Chunky>
+   </View>
+   <View style={{paddingHorizontal:18,paddingTop:8,paddingBottom:18}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:tint('#D98A1E',.14),borderRadius:99,paddingHorizontal:10,paddingVertical:5}}><Star8 size={12} color="#B5701A"/><T style={{fontSize:12,fontWeight:'700',color:'#9A5F12'}}>This Friday</T></View>
+     <T style={{fontSize:13,color:P.mut}}>Everyone welcome · Free</T>
+    </View>
+    <T serif style={{fontSize:28,lineHeight:34,marginTop:10}}>Friday social & tea</T>
+    <T style={{fontSize:15,lineHeight:22,color:P.mut,marginTop:4}}>A relaxed evening with tea and good company. Come as you are, stay as long as you like.</T>
+    <View style={{flexDirection:'row',gap:16,marginTop:12}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n="time-outline" s={16} c={P.clay}/><T style={{fontSize:14,fontWeight:'600'}}>{friday.toLocaleDateString('en-GB',{weekday:'short'})} · 7:00pm</T></View>
+     <View style={{flexDirection:'row',alignItems:'center',gap:6,flex:1}}><Ic n="location-outline" s={16} c={P.clay}/><T numberOfLines={1} style={{fontSize:14,fontWeight:'600',flex:1}}>The centre, Leyton</T></View>
+    </View>
+    <View style={{height:1,backgroundColor:P.line,marginVertical:16}}/>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+     <View style={{flexDirection:'row',alignItems:'center'}}>
+      {['#C98B6F','#7FA08E','#D7AE6A','#8E7AA8'].map((color,i)=><View key={color} style={{width:30,height:30,borderRadius:15,backgroundColor:color,borderWidth:2,borderColor:P.card,marginLeft:i?-9:0,alignItems:'center',justifyContent:'center'}}><Ic n="person" s={14} c="#fff"/></View>)}
+      <T style={{fontSize:14,fontWeight:'600',marginLeft:10}}>{going?25:24} going</T>
      </View>
+     <Chunky label={going?'You’re going. Tap to cancel':'I’ll come'} onPress={()=>rs('fri')} color={going?'#3E7B3A':P.clay} edge={going?'#2B5828':'#4E1F17'} radius={99} style={{paddingHorizontal:18,minHeight:48,flexDirection:'row',gap:6}}>
+      <Ic n={going?'checkmark-circle':'add-circle-outline'} s={19} c="#fff"/><T style={{fontSize:15,fontWeight:'800',color:'#fff'}}>{going?'Going':'I’ll come'}</T>
+     </Chunky>
     </View>
    </View>
   </View>}
