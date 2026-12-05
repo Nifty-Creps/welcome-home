@@ -19,6 +19,15 @@
     },
     "plugins": [
       "expo-font"
-    ]
+    ],
+    "web": {
+      "output": "single"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "feb2559c-b68a-4b75-86d5-5bb5f3be7ca6"
+      }
+    },
+    "owner": "iqq19"
   }
 }
