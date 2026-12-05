@@ -23,7 +23,19 @@ const LIGHT={bg:'#F7F5F1',card:'#fff',ink:'#26211E',mut:'#6F655E',line:'#F0EDE8'
 /* Immersive palette: the tab sits on a shaded photo, cards are frosted glass, text is light. */
 const GLASS=Platform.OS==='web'?{backdropFilter:'blur(18px) saturate(140%)',WebkitBackdropFilter:'blur(18px) saturate(140%)'}:null;
 const DARK={bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322C',clay:'#B5533F',soft:'#33291F',dk:'#F2ECE6',dkt:'#1A1613'};
-const SCENE_P={...DARK,card:'rgba(255,255,255,.10)',line:'rgba(255,255,255,.16)',soft:'rgba(255,255,255,.12)',ink:'#FBF7F2',mut:'rgba(255,255,255,.74)',clay:'#C4614A',glass:true};
+/* ---------- Theme: each tab's photo sets the mood; light and dark share the same hues.
+   shade = the colour the photo fades into, ink = text, accent = a warm complement to the shade
+   (apricot against lake teal, rose against dusk violet, amber against glacier blue, terracotta against forest green). */
+const THEMES={
+ home:{dark:{shade:'#0E2226',accent:'#D9744E'},light:{shade:'#EDF2F0',ink:'#12282B',accent:'#A8492B'}},
+ prayer:{dark:{shade:'#211A2E',accent:'#D46F78'},light:{shade:'#F4EEF1',ink:'#2A2133',accent:'#A3424F'}},
+ learn:{dark:{shade:'#13212A',accent:'#C98A2E'},light:{shade:'#EDF1F4',ink:'#16232B',accent:'#94591A'}},
+ community:{dark:{shade:'#122019',accent:'#CF6A45'},light:{shade:'#EDF1EC',ink:'#17241C',accent:'#9C4428'}},
+};
+const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));return`rgba(${n[0]},${n[1]},${n[2]},${a})`};
+const makeP=(tab,mode)=>{const t=(THEMES[tab]||THEMES.home)[mode];
+ if(mode==='dark')return{isDark:true,glass:true,bg:t.shade,shade:t.shade,card:'rgba(255,255,255,.10)',line:'rgba(255,255,255,.15)',soft:'rgba(255,255,255,.11)',ink:'#FBF7F2',mut:'rgba(251,247,242,.74)',clay:t.accent,dk:'#FBF7F2',dkt:t.shade,tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)'};
+ return{isDark:false,glass:true,bg:t.shade,shade:t.shade,card:'rgba(255,255,255,.66)',line:rgba(t.ink,.10),soft:rgba(t.ink,.06),ink:t.ink,mut:rgba(t.ink,.72),clay:t.accent,dk:t.ink,dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.55)'}};
 const SERIF=Platform.select({ios:'Georgia',android:'serif',web:'Georgia',default:'serif'});
 const DEF={name:'',first:Date.now(),done:[],prog:{},rsvp:{},prayed:{},rem:false,loc:{lat:51.5074,lng:-0.1278,name:'London'},order:null,asked:[],quranVerse:0,quranBookmarks:[],quranAyahSaved:false,quranTafseerProgress:1,days:[],fatihaProg:0,lessons:{}};
 const SALAH_IMAGES=[
@@ -169,19 +181,19 @@ const STARS=Array.from({length:34},(_,i)=>[(i*97)%400,(i*53)%150+6,((i*31)%10)/1
    drifts very slowly, moves at a quarter of scroll speed and darkens as you read down. */
 const SHADE={home:'#0E2226',prayer:'#211A2E',learn:'#14222B',community:'#122019'};
 function Backdrop({tab,sy}){
- const reduced=useReducedMotion(),photo=SCENE_PHOTOS[tab]||SCENE_PHOTOS.home,shade=SHADE[tab]||SHADE.home;
+ const{P}=useContext(Ctx),reduced=useReducedMotion(),photo=SCENE_PHOTOS[tab]||SCENE_PHOTOS.home,shade=P.shade,dk=P.isDark;
  const move=useAnimatedStyle(()=>({transform:[{translateY:reduced?0:-Math.min(Math.max(sy.value,0),600)*.25}]}));
  const deepen=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[0,320],[0,.55],Extrapolation.CLAMP)}));
  return<View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:shade,overflow:'hidden'}}>
   <A.View style={[{position:'absolute',left:0,right:0,top:0,height:'78%'},move]}>
-   <A.Image key={tab} source={photo} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%',...(reduced?{animationName:fadeKF,animationDuration:'240ms',animationFillMode:'both'}:{animationName:{from:{opacity:0,transform:[{scale:1.04}]},'8%':{opacity:1},to:{opacity:1,transform:[{scale:1.12}]}},animationDuration:'38s',animationTimingFunction:'ease-in-out',animationIterationCount:'infinite',animationDirection:'alternate',animationFillMode:'both'})}}/>
+   <A.Image key={tab} source={photo} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%',...(reduced?{animationName:fadeKF,animationDuration:'240ms',animationFillMode:'both'}:{animationName:{from:{transform:[{scale:1.04}]},to:{transform:[{scale:1.12}]}},animationDuration:'38s',animationTimingFunction:'ease-in-out',animationIterationCount:'infinite',animationDirection:'alternate',animationFillMode:'both'})}}/>
   </A.View>
   <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none" style={{position:'absolute'}}>
-   <Defs><SLinear id={`shade-${tab}`} x1="0" y1="0" x2="0" y2="1">
-    <Stop offset="0" stopColor="#000" stopOpacity=".3"/><Stop offset=".12" stopColor={shade} stopOpacity=".04"/>
-    <Stop offset=".26" stopColor={shade} stopOpacity=".42"/><Stop offset=".4" stopColor={shade} stopOpacity=".8"/><Stop offset=".6" stopColor={shade} stopOpacity=".94"/><Stop offset="1" stopColor={shade} stopOpacity="1"/>
+   <Defs><SLinear id={`shade-${tab}-${dk?'d':'l'}`} x1="0" y1="0" x2="0" y2="1">
+    <Stop offset="0" stopColor={dk?'#000':shade} stopOpacity={dk?.3:.1}/><Stop offset=".12" stopColor={shade} stopOpacity=".04"/>
+    <Stop offset=".2" stopColor={shade} stopOpacity=".1"/><Stop offset=".3" stopColor={shade} stopOpacity={dk?.5:.6}/><Stop offset=".44" stopColor={shade} stopOpacity={dk?.84:.9}/><Stop offset=".64" stopColor={shade} stopOpacity=".97"/><Stop offset="1" stopColor={shade} stopOpacity="1"/>
    </SLinear></Defs>
-   <Rect x="0" y="0" width="10" height="100" fill={`url(#shade-${tab})`}/>
+   <Rect x="0" y="0" width="10" height="100" fill={`url(#shade-${tab}-${dk?'d':'l'})`}/>
   </Svg>
   <A.View style={[{...StyleSheet.absoluteFillObject,backgroundColor:shade},deepen]}/>
  </View>
@@ -223,9 +235,9 @@ function Scene({tab,height}){
 /* ---------- app ---------- */
 export default function Root(){const[fontsReady]=useFonts({Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic,Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold});if(!fontsReady)return null;return<SafeAreaProvider><ReducedMotionConfig mode={ReduceMotion.System}/><App/></SafeAreaProvider>}
 function App(){
- const dark=true,P=SCENE_P,ins=useSafeAreaInsets(),sy=useSharedValue(0),onScroll=useAnimatedScrollHandler(e=>{sy.value=e.contentOffset.y});
- const navMuted=P.mut;
+ const sys=useColorScheme(),ins=useSafeAreaInsets(),sy=useSharedValue(0),onScroll=useAnimatedScrollHandler(e=>{sy.value=e.contentOffset.y});
  const[s,set]=useState(null),[tab,setTab]=useState('home'),[now,setNow]=useState(Date.now()),[guide,setGuide]=useState(null),[sheet,setSheet]=useState(null),[questionForm,setQuestionForm]=useState(false),[learnView,setLearnView]=useState('path'),[celebrate,setCelebrate]=useState(null),[lessonId,setLessonId]=useState(null);
+ const mode=s&&s.theme&&s.theme!=='system'?s.theme:(sys==='dark'?'dark':'light'),dark=mode==='dark',P=makeP(tab,mode),navMuted=P.mut;
  useEffect(()=>{AsyncStorage.getItem('st').then(v=>{const n={...DEF,...(v?JSON.parse(v):{})};set(n);AsyncStorage.setItem('st',JSON.stringify(n));if(!n.name)setSheet('name')})},[]);
  const up=useCallback(p=>set(o=>{const n={...o,...(typeof p==='function'?p(o):p)};AsyncStorage.setItem('st',JSON.stringify(n));return n}),[]);
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(t)},[]);
@@ -246,10 +258,10 @@ function App(){
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
  const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
  const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['community','Community']];const askOpen=tab==='learn'&&learnView==='questions';
- return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle="light-content"/>
+ return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark?'light-content':'dark-content'}/>
   <Backdrop tab={tab} sy={sy}/>
-  <A.ScrollView key={tab} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+250}}><GlassCtx.Provider value={true}><V/></GlassCtx.Provider></View></A.ScrollView>
-  <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,backgroundColor:'rgba(14,11,9,.74)',...GLASS}}>
+  <A.ScrollView key={tab} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+250}}><GlassCtx.Provider value={P.isDark}><V/></GlassCtx.Provider></View></A.ScrollView>
+  <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,backgroundColor:P.tab,...GLASS}}>
    {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':t[0]==='learn'?'book-open':'users';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<View style={{width:22,height:22}}><Feather name="moon" size={22} color={color}/><Feather name="plus" size={9} color={color} style={{position:'absolute',top:-2,right:-3}}/></View>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
   {askOpen&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
   <GuideView guide={guide} gs={gs} jump={jumpGuide} close={()=>setGuide(null)}/>
@@ -260,13 +272,23 @@ function App(){
  </View></Ctx.Provider>}
 
 /* ---------- Home ---------- */
+/* Theme switch: follows the phone by default; tap to cycle Light, Dark, then back to Auto. */
+function ThemeToggle(){
+ const{P,s,up}=useContext(Ctx),cur=s.theme||'system',nextMode={system:'light',light:'dark',dark:'system'}[cur];
+ const icon={system:'contrast-outline',light:'sunny-outline',dark:'moon-outline'}[cur],label={system:'Auto',light:'Light',dark:'Dark'}[cur];
+ return<Pressable accessibilityRole="button" accessibilityLabel={`Theme: ${label}. Switch to ${nextMode==='system'?'automatic':nextMode}`} hitSlop={6} onPress={()=>{haptic.select();up({theme:nextMode})}}
+  style={[{flexDirection:'row',alignItems:'center',gap:5,height:32,paddingHorizontal:11,borderRadius:16,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+  <Ic n={icon} s={15} c={P.ink}/><T style={{fontSize:12,fontWeight:'600'}}>{label}</T>
+ </Pressable>
+}
+
 function Home(){
- const{P,s,now,setTab,openGuide,setSheet,openLearn}=useContext(Ctx),{next}=pst(s.loc,new Date(now));
+ const{P,s,up,now,setTab,openGuide,setSheet,openLearn}=useContext(Ctx),{next}=pst(s.loc,new Date(now));
  const m=MODS.filter(x=>!s.done.includes(x))[0],g=G[m||'salah'],day=Math.floor((now-s.first)/864e5)+1,ps=s.prog[m]||0,q=QUOTES[(day-1)%QUOTES.length];
  const idx=(s.done.includes('shahada')?1:0)+(s.done.includes('wudhu')&&s.done.includes('salah')?1:0)+(s.done.includes('words')?1:0);
  const path=[['Shahada','sparkles-outline'],['Essentials','hand-wash-outline'],['Living','home-outline'],['Deeper','book-outline']];
  return<View style={{paddingTop:9,marginHorizontal:2}}>
-  <View style={{flexDirection:'row',justifyContent:'space-between'}}><Pressable onPress={()=>setSheet('name')}><T style={{color:P.clay,fontWeight:'500',fontSize:11}}>Peace be with you{s.name?`, ${s.name}`:''}</T></Pressable><Label>Day {day}</Label></View>
+  <View style={{flexDirection:'row',justifyContent:'space-between'}}><Pressable onPress={()=>setSheet('name')}><T style={{color:P.clay,fontWeight:'500',fontSize:11}}>Peace be with you{s.name?`, ${s.name}`:''}</T></Pressable><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Label>Day {day}</Label><ThemeToggle/></View></View>
   <H1 style={{fontSize:27,lineHeight:32,marginTop:5}}>Welcome home.</H1>
   <Pressable accessibilityRole="button" accessibilityLabel={`${next.n} at ${fmt(next.t)}, in ${dur(next.t-now)}`} onPress={()=>setTab('prayer')} style={{flexDirection:'row',alignItems:'center',gap:6,alignSelf:'flex-start',marginTop:19,paddingVertical:7,paddingHorizontal:11,borderRadius:99,borderWidth:1,borderColor:P.line,backgroundColor:P.card}}><Ic n="moon-outline" s={15} c={P.clay}/><T style={{fontWeight:'500',fontSize:11}}>{next.n} · {fmt(next.t)}</T><M style={{fontSize:11}}>{`in ${dur(next.t-now)}`}</M></Pressable>
   <Pressable onPress={()=>openGuide(m||'salah')}><Card style={{marginTop:16.5,paddingVertical:19,paddingHorizontal:18,shadowColor:'#000',shadowOpacity:.1,shadowRadius:14,shadowOffset:{width:0,height:8},elevation:3}}>
@@ -393,7 +415,7 @@ function Star8({size=24,color,opacity=1}){
 function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
  const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['duas','Duas','hand-left-outline'],['questions','Ask','chatbubbles-outline']];
- return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.glass?'rgba(10,8,7,.38)':P.soft,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS]}>
+ return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.seg,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS]}>
   {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
    <T style={{fontSize:14,fontWeight:on?'600':'500',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
@@ -550,7 +572,7 @@ function LessonPlayer({lessonId,close}){
  useEffect(()=>{if(lesson&&lesson.kind==='lesson'){setQueue(lesson.cards.map((_,i)=>i));setPos(0);setPick(null);setResult(null);setStats({right:0,wrong:0});setFinished(false);setStartedAt(Date.now())}},[lessonId]);
  useEffect(()=>()=>Speech.stop(),[]);
  if(!lesson||lesson.kind!=='lesson')return null;
- const u=lesson.unit,card=lesson.cards[queue[pos]],dark=P.bg===DARK.bg;
+ const u=lesson.unit,card=lesson.cards[queue[pos]],dark=!!P.isDark;
  if(!card&&!finished)return null;
  const okBg=dark?'#1F3320':'#E4F1DF',noBg=dark?'#3A211B':'#FBE4DD';
  const advance=()=>{setPick(null);setResult(null);
@@ -620,7 +642,7 @@ function ReadCard({card,unit}){
 }
 
 function QuizCard({card,unit,pick,setPick,result}){
- const{P}=useContext(Ctx),dark=P.bg===DARK.bg;
+ const{P}=useContext(Ctx),dark=!!P.isDark;
  const opts=card.type==='tf'?[[true,'True','checkmark-circle-outline'],[false,'False','close-circle-outline']]:card.options.map((o,i)=>[i,o,null]);
  return<View>
   <View style={{flexDirection:'row',alignItems:'center',gap:6,marginBottom:10}}><Ic n="help-circle-outline" s={16} c={unit.color}/><T style={{fontSize:13,fontWeight:'700',color:unit.color}}>{card.type==='tf'?'True or false?':'Choose the right answer'}</T></View>
@@ -1148,7 +1170,7 @@ function GuideView({guide,gs,jump,close}){
   const st=g.steps[guide.i],verse=guide.i===2?FATIHA[verseIndex]:null;
   const recitation=verse||st;
   const preview=guide.i===5?{ar:st.ar.split('\n')[0],tr:st.tr.split('. ')[0],en:st.en.split('. ')[0]}:st;
-  const dark=P.bg===DARK.bg;
+  const dark=!!P.isDark;
   const colors=dark
    ?{bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322C',accent:'#8CA99F',button:'#F2ECE6',buttonText:'#1A1613'}
    :{bg:'#F3F0E7',card:'#FFFFFF',ink:'#171716',mut:'#827D76',line:'#E7E2D8',accent:'#3B514A',button:'#171716',buttonText:'#FFFFFF'};
