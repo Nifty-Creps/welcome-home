@@ -158,8 +158,18 @@ const RIDGES={
 };
 const ridgePath=(peaks,base,W=400,H=300)=>{let d=`M0 ${H} L0 ${base}`;for(let x=0;x<=W;x+=8){let h=0;for(const[c,ht,sl]of peaks)h=Math.max(h,ht-Math.abs(x-c)*sl);h+=Math.sin(x*.21+base)*2.4+Math.sin(x*.07+1)*3.2+Math.sin(x*.53+base*.3)*1.1;d+=` L${x} ${(base-Math.max(0,h)).toFixed(1)}`}return d+` L${W} ${H} Z`};
 const STARS=Array.from({length:34},(_,i)=>[(i*97)%400,(i*53)%150+6,((i*31)%10)/10]);
+/* Photo scenes per tab (filled in when photos are added). Night uses its own photo when there is one. */
+const SCENE_PHOTOS={home:require('./assets/scene-home.jpg'),prayer:require('./assets/scene-prayer.jpg'),learn:require('./assets/scene-learn.jpg'),community:require('./assets/scene-community.jpg')};
 function Scene({tab,height}){
- const{P,s,now}=useContext(Ctx),ph=SKY[skyPhase(s.loc,new Date(now))],r=RIDGES[tab]||RIDGES.home,H=300;
+ const{P,s,now}=useContext(Ctx),phase=skyPhase(s.loc,new Date(now)),ph=SKY[phase],r=RIDGES[tab]||RIDGES.home,H=300;
+ const photo=(ph.dark&&phase==='night'&&SCENE_PHOTOS.night)||SCENE_PHOTOS[tab];
+ if(photo)return<View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height}}>
+  <Image source={photo} accessible={false} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%'}}/>
+  <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none" style={{position:'absolute'}}>
+   <Defs><SLinear id="fade" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#000" stopOpacity=".18"/><Stop offset=".22" stopColor="#000" stopOpacity="0"/><Stop offset=".55" stopColor={P.bg} stopOpacity="0"/><Stop offset=".86" stopColor={P.bg} stopOpacity=".92"/><Stop offset="1" stopColor={P.bg} stopOpacity="1"/></SLinear></Defs>
+   <Rect x="0" y="0" width="10" height="100" fill="url(#fade)"/>
+  </Svg>
+ </View>;
  return<View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height}}>
   <Svg width="100%" height="100%" viewBox={`0 0 400 ${H}`} preserveAspectRatio="xMidYMax slice">
    <Defs>
@@ -207,8 +217,8 @@ function App(){
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
  const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
  const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['community','Community']];const askOpen=tab==='learn'&&learnView==='questions';
- return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark||SKY[skyPhase(s.loc,new Date(now))].dark?'light-content':'dark-content'}/>
-  <ScrollView contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><Scene tab={tab} height={ins.top+250}/><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+206}}><V/></View></ScrollView>
+ return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle="light-content"/>
+  <ScrollView contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><Scene tab={tab} height={ins.top+290}/><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+236}}><V/></View></ScrollView>
   <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,...(Platform.OS==='web'?{backgroundColor:dark?'rgba(26,22,19,.86)':'rgba(247,245,241,.86)',backdropFilter:'saturate(180%) blur(18px)'}:null)}}>
    {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':t[0]==='learn'?'book-open':'users';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<View style={{width:22,height:22}}><Feather name="moon" size={22} color={color}/><Feather name="plus" size={9} color={color} style={{position:'absolute',top:-2,right:-3}}/></View>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
   {askOpen&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
