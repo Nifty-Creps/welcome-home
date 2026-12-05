@@ -15,7 +15,7 @@ Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAl
 const LIGHT={bg:'#F7F5F1',card:'#fff',ink:'#26211E',mut:'#8C817A',line:'#F0EDE8',clay:'#6F2E22',soft:'#EFE9E6',dk:'#26211E',dkt:'#fff'};
 const DARK={bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322C',clay:'#B5533F',soft:'#33291F',dk:'#F2ECE6',dkt:'#1A1613'};
 const SERIF=Platform.select({ios:'Georgia',android:'serif',web:'Georgia',default:'serif'});
-const DEF={name:'',first:Date.now(),done:[],prog:{},rsvp:{},prayed:{},rem:false,loc:{lat:51.5074,lng:-0.1278,name:'London'},order:null,asked:[],quranVerse:0,quranBookmarks:[],quranAyahSaved:false,quranTafseerProgress:1};
+const DEF={name:'',first:Date.now(),done:[],prog:{},rsvp:{},prayed:{},rem:false,loc:{lat:51.5074,lng:-0.1278,name:'London'},order:null,asked:[],quranVerse:0,quranBookmarks:[],quranAyahSaved:false,quranTafseerProgress:1,days:[],fatihaProg:0};
 const SALAH_IMAGES=[
  require('./assets/prayer-takbir-start.jpg'),
  require('./assets/prayer-qiyam-folded.jpg'),
@@ -115,8 +115,8 @@ function SalahPositionImage({source,label,style,colors,repeat,onPress}){
 export default function Root(){return<SafeAreaProvider><App/></SafeAreaProvider>}
 function App(){
  const dark=Platform.OS!=='web'&&useColorScheme()==='dark',P=dark?DARK:LIGHT,ins=useSafeAreaInsets();
- const navMuted=P===LIGHT?'#B6AFA7':P.mut;
- const[s,set]=useState(null),[tab,setTab]=useState('home'),[now,setNow]=useState(Date.now()),[guide,setGuide]=useState(null),[sheet,setSheet]=useState(null),[questionForm,setQuestionForm]=useState(false);
+ const navMuted=P.mut;
+ const[s,set]=useState(null),[tab,setTab]=useState('home'),[now,setNow]=useState(Date.now()),[guide,setGuide]=useState(null),[sheet,setSheet]=useState(null),[questionForm,setQuestionForm]=useState(false),[learnView,setLearnView]=useState('path'),[celebrate,setCelebrate]=useState(null);
  useEffect(()=>{AsyncStorage.getItem('st').then(v=>{const n={...DEF,...(v?JSON.parse(v):{})};set(n);AsyncStorage.setItem('st',JSON.stringify(n));if(!n.name)setSheet('name')})},[]);
  const up=useCallback(p=>set(o=>{const n={...o,...(typeof p==='function'?p(o):p)};AsyncStorage.setItem('st',JSON.stringify(n));return n}),[]);
  useEffect(()=>{const t=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(t)},[]);
@@ -131,25 +131,26 @@ function App(){
   if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('default',{name:'Adhan reminders',importance:Notifications.AndroidImportance.HIGH});
   for(let i=0;i<4;i++){const t=times(new Date(Date.now()+i*864e5),s.loc.lat,s.loc.lng);for(const p of ORDER)if(t[p]>new Date())await Notifications.scheduleNotificationAsync({content:{title:`${p} time`,body:`It’s time for ${p} prayer.`},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:t[p]}})}}catch(e){}})()},[s&&s.rem,s&&Math.round(s.loc.lat*10),s&&Math.round(s.loc.lng*10)]);
  if(!s)return null;
- const c={P,s,up,now,locate,setTab,openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet};
- const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length){up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id]}));setGuide(null);return}
-  up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,guide.i+1)}}));setGuide({...guide,i:n})};
+ const c={P,s,up,now,locate,setTab,openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet,learnView,setLearnView,openLearn:v=>{setLearnView(v);setTab('learn')}};
+ const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length){const first=!s.done.includes(guide.id);up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id],prog:{...o.prog,[guide.id]:g.steps.length},days:withToday(o.days)}));setGuide(null);if(first)setCelebrate({id:guide.id,unit:true});return}
+  if(d>0)up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,guide.i+1)},days:withToday(o.days)}));setGuide({...guide,i:n})};
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
- const V={home:Home,prayer:Prayer,learn:Learn,quran:Quran,community:Community,questions:Questions}[tab];
- const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['quran','Quran'],['community','Community'],['questions','Questions']];
+ const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
+ const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['community','Community']];const askOpen=tab==='learn'&&learnView==='questions';
  return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark?'light-content':'dark-content'}/>
-  <ScrollView contentContainerStyle={{padding:14,paddingTop:ins.top+26,paddingBottom:tab==='questions'?160:100}} showsVerticalScrollIndicator={false}><V/></ScrollView>
+  <ScrollView contentContainerStyle={{padding:14,paddingTop:ins.top+26,paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><V/></ScrollView>
   <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:13,paddingBottom:18+ins.bottom}}>
-   {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':t[0]==='learn'?'bookmark':t[0]==='quran'?'book-open':t[0]==='community'?'users':'help-circle';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:3}}>{t[0]==='prayer'?<View style={{width:20,height:20}}><Feather name="moon" size={20} color={color}/><Feather name="plus" size={8} color={color} style={{position:'absolute',top:-2,right:-2}}/></View>:<Feather name={icon} size={20} color={color}/>}<T style={{fontSize:10,color,fontWeight:tab===t[0]?'500':'400'}}>{t[1]}</T>{tab===t[0]&&<View style={{width:4,height:4,borderRadius:2,backgroundColor:P.clay,marginTop:1}}/>}</Pressable>})}</View>
-  {tab==='questions'&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
+   {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':t[0]==='learn'?'book-open':'users';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<View style={{width:22,height:22}}><Feather name="moon" size={22} color={color}/><Feather name="plus" size={9} color={color} style={{position:'absolute',top:-2,right:-3}}/></View>:<Feather name={icon} size={22} color={color}/>}<T style={{fontSize:12,color,fontWeight:tab===t[0]?'500':'400'}}>{t[1]}</T>{tab===t[0]&&<View style={{width:4,height:4,borderRadius:2,backgroundColor:P.clay,marginTop:1}}/>}</Pressable>})}</View>
+  {askOpen&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
   <GuideView guide={guide} gs={gs} jump={jumpGuide} close={()=>setGuide(null)}/>
   <Sheets sheet={sheet} close={()=>setSheet(null)}/>
   <QuestionForm open={questionForm} close={()=>setQuestionForm(false)}/>
+  <Celebrate info={celebrate} close={()=>setCelebrate(null)}/>
  </View></Ctx.Provider>}
 
 /* ---------- Home ---------- */
 function Home(){
- const{P,s,now,setTab,openGuide,setSheet}=useContext(Ctx),{next}=pst(s.loc,new Date(now));
+ const{P,s,now,setTab,openGuide,setSheet,openLearn}=useContext(Ctx),{next}=pst(s.loc,new Date(now));
  const m=MODS.filter(x=>!s.done.includes(x))[0],g=G[m||'salah'],day=Math.floor((now-s.first)/864e5)+1,ps=s.prog[m]||0,q=QUOTES[(day-1)%QUOTES.length];
  const idx=(s.done.includes('shahada')?1:0)+(s.done.includes('wudhu')&&s.done.includes('salah')?1:0)+(s.done.includes('words')?1:0);
  const path=[['Shahada','sparkles-outline'],['Essentials','hand-wash-outline'],['Living','home-outline'],['Deeper','book-outline']];
@@ -165,7 +166,7 @@ function Home(){
   <View style={{flexDirection:'row',marginTop:12,position:'relative'}}><View pointerEvents="none" style={{position:'absolute',top:20,left:'12.5%',right:'12.5%',height:1,backgroundColor:P.line}}/>{path.map((p,i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={`Open ${p[0]}`} onPress={()=>openGuide(['shahada','wudhu','salah','words'][i])} style={{flex:1,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:20,borderWidth:i===idx?1.2:0,borderColor:i===idx&&P===LIGHT?'#AA7A6B':P.line,backgroundColor:P.bg,alignItems:'center',justifyContent:'center',marginBottom:5}}>{i<idx?<Ic n="checkmark" s={16} c={P.clay}/>:p[1]==='hand-wash-outline'?<MaterialCommunityIcons name={p[1]} size={18} color={i===idx?P.clay:'#B4ADA5'}/>:<Ic n={p[1]} s={16} c={i===idx?P.clay:'#B4ADA5'}/>}</View><M style={{fontSize:10,color:i===idx?P.ink:P.mut,textAlign:'center'}}>{p[0]}</M></Pressable>)}</View>
   <View style={{flexDirection:'row',gap:10,marginTop:27}}>
    {[
-    {icon:'chatbubble-outline',title:'Ask anything',subtitle:'Privately',onPress:()=>setTab('questions')},
+    {icon:'chatbubble-outline',title:'Ask anything',subtitle:'Privately',onPress:()=>openLearn('questions')},
     {icon:'book-outline',title:'How prayer works',subtitle:'No rush',onPress:()=>openGuide('salah')}
    ].map((item,index)=><Pressable key={item.title} accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.subtitle}`} onPress={item.onPress} style={{flex:1,height:116,borderRadius:21,borderWidth:1,borderColor:P.line,backgroundColor:index===0?P.soft:P.card,padding:12,justifyContent:'space-between'}}>
     <View style={{width:30,height:30,borderRadius:15,backgroundColor:index===0?P.card:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n={item.icon} s={14} c={P.clay}/></View>
@@ -230,106 +231,195 @@ function Qibla(){
   <T serif style={{fontSize:20,marginTop:14,minHeight:28}}>{h==null?'':ok?'You’re facing the qibla':`Turn ${diff>0?'right':'left'} ${Math.round(Math.abs(diff))}°`}</T>
   <M style={{textAlign:'center',marginTop:8,paddingHorizontal:20}}>Mecca is about {distKm(s.loc).toLocaleString()} km from {s.loc.name}. {err?'Compass unavailable. Use the angle above with a map.':'Hold your phone flat and turn until the marker sits at the top.'}</M></View>}
 
-/* ---------- Learn ---------- */
+/* ---------- Learn: a gentle, step-by-step path ---------- */
+const LEARN_TOPICS=[
+ ['new-muslim-basics','New Muslim basics','A calm overview of what matters now and what can wait.'],
+ ['beliefs','Core beliefs in Islam','Tawhid, the six articles of faith, and how belief shapes daily life.'],
+ ['five-pillars','The five pillars of Islam','The five practices and what they mean for new Muslims.'],
+ ['prayer','Understanding prayer (salah)','The five prayers, their times, and how prayer is performed.'],
+ ['purification','Purification in Islam','Wudu, ghusl, and common questions about ritual cleanliness.'],
+ ['quran','The Quran: a beginner’s guide','Translations, where to begin, and how to get help with difficult verses.'],
+ ['prophet-muhammad','Prophet Muhammad and his life story (seerah)','An introduction to the Prophet’s life and example.'],
+ ['character','Islamic character and ethics','Patience, gratitude, honesty, and kindness in the Prophetic example.'],
+ ['dua-and-dhikr','Supplication and remembrance (dua and dhikr)','Simple supplications and remembrance, with meanings and sources.'],
+ ['fasting','Fasting and Ramadan','Fasting, exemptions, suhoor, iftar, and Eid al-Fitr.'],
+ ['family-and-identity','Family and identity','Navigating family conversations, culture, names, and boundaries.'],
+ ['masjid-and-community','Masjid and community','What to expect at a masjid and how to find a healthy community.'],
+ ['community','Building your Muslim community','Finding a mosque, Muslim friends, and convert support.'],
+ ['halal-living','Halal living','Everyday guidance on food, money, social life, and choices.'],
+ ['modesty','Modesty','Clothing, interactions, and growing at a comfortable pace.'],
+ ['menstruation-and-worship','Menstruation and worship: a guide for sisters','Worship during and after a period, with notes on scholarly differences.'],
+ ['questions-and-doubts','Questions and doubts','Making space for questions without online overload.'],
+ ['why-muslims-differ','Why Muslims differ: schools and labels','Why practices can differ and how to approach those differences.'],
+ ['grief-and-loss','Grief and loss','Islamic guidance on mourning, comfort, and seeking support.'],
+ ['end-of-life-decisions','End-of-life decisions','Islamic perspectives on care, treatment, MAID, and organ donation.'],
+ ['wills-and-inheritance','Wills and inheritance','Muslim wills, inheritance, and Canadian law.'],
+ ['thinking-about-islam','Thinking about Islam?','A gentle first look at Islam and what saying the Shahada involves.']
+];
+// Each unit on the path. Guide units open the full-screen lesson; the Fātiḥah unit opens the Quran reader at that verse.
+const UNITS=[
+ {id:'shahada',kind:'guide',title:'Your first steps',sub:'The shahada, gently explained',icon:'sparkles',color:'#6F2E22',edge:'#4E1F17'},
+ {id:'wudhu',kind:'guide',title:'Purity',sub:'Wudhu before prayer',icon:'water',color:'#2F5D5A',edge:'#1F403E'},
+ {id:'salah',kind:'guide',title:'Your first prayer',sub:'Salah, position by position',icon:'moon',color:'#8A5A1C',edge:'#5F3E12'},
+ {id:'words',kind:'guide',title:'Everyday words',sub:'Phrases you’ll hear and say',icon:'chatbubbles',color:'#5B4A7A',edge:'#3F3356'},
+ {id:'fatiha',kind:'quran',title:'Al-Fātiḥah',sub:'The opening, verse by verse',icon:'book',color:'#3D5A3A',edge:'#283C26'}
+];
+const PATH_OFFSETS=[0,46,70,46,0,-46,-70,-46];
+const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const withToday=days=>{const k=dayKey(new Date()),list=days||[];return list.includes(k)?list:[...list,k].slice(-120)};
+const streakOf=(days,now)=>{const set=new Set(days||[]);const d=new Date(now);if(!set.has(dayKey(d)))d.setDate(d.getDate()-1);let n=0;while(set.has(dayKey(d))){n++;d.setDate(d.getDate()-1)}return n};
+const unitSteps=u=>u.kind==='quran'?FATIHA.map((v,i)=>({t:`Verse ${i+1}`,d:v.en})):G[u.id].steps;
+const unitProgress=(u,s)=>{const n=unitSteps(u).length;if(u.kind==='quran')return Math.min(n,s.fatihaProg||0);return s.done.includes(u.id)?n:Math.min(n,s.prog[u.id]||0)};
+
+function LearnSegments(){
+ const{P,learnView,setLearnView}=useContext(Ctx);
+ const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['questions','Questions','chatbubbles-outline']];
+ return<View accessibilityRole="tablist" style={{flexDirection:'row',backgroundColor:P.soft,borderRadius:99,padding:4,marginBottom:18}}>
+  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>setLearnView(id)} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:40,borderRadius:99,backgroundColor:on?P.card:'transparent'}}>
+   <Ic n={icon} s={15} c={on?P.clay:P.mut}/><T style={{fontSize:14,fontWeight:on?'600':'400',color:on?P.ink:P.mut}}>{label}</T>
+  </Pressable>})}
+ </View>
+}
+
 function Learn(){
- const{P,s,openGuide,now}=useContext(Ctx),st=pst(s.loc,new Date(now)),pn=(st.cur||st.next).n;
- const[expanded,setExpanded]=useState(()=>MODS.find(m=>!s.done.includes(m))||MODS[0]),[topicsOpen,setTopicsOpen]=useState(false);
- const total=MODS.reduce((n,m)=>n+G[m].steps.length,0);
- const completed=MODS.reduce((n,m)=>n+(s.done.includes(m)?G[m].steps.length:Math.min(G[m].steps.length,s.prog[m]||0)),0);
- const nextModule=MODS.find(m=>!s.done.includes(m)),allComplete=!nextModule,featured=nextModule||MODS[0];
- const featuredProgress=allComplete?0:Math.min(G[featured].steps.length-1,s.prog[featured]||0);
- const featureStarted=featuredProgress>0,featureStep=G[featured].steps[featuredProgress];
- const moduleTitle=m=>m==='salah'?'Prayer positions':m==='words'?'Words to say':m==='shahada'?'Shahada':G[m].title;
- const topics=[
-  ['beliefs','Core beliefs in Islam','Tawhid, the six articles of faith, and how belief shapes daily life.'],
-  ['character','Islamic character and ethics','Patience, gratitude, honesty, and kindness in the Prophetic example.'],
-  ['community','Building your Muslim community','Finding a mosque, Muslim friends, and convert support.'],
-  ['dua-and-dhikr','Supplication and remembrance (dua and dhikr)','Simple supplications and remembrance, with meanings and sources.'],
-  ['end-of-life-decisions','End-of-life decisions','Islamic perspectives on care, treatment, MAID, and organ donation.'],
-  ['family-and-identity','Family and identity','Navigating family conversations, culture, names, and boundaries.'],
-  ['fasting','Fasting and Ramadan','Fasting, exemptions, suhoor, iftar, and Eid al-Fitr.'],
-  ['five-pillars','The five pillars of Islam','The five practices and what they mean for new Muslims.'],
-  ['grief-and-loss','Grief and loss','Islamic guidance on mourning, comfort, and seeking support.'],
-  ['halal-living','Halal living','Everyday guidance on food, money, social life, and choices.'],
-  ['masjid-and-community','Masjid and community','What to expect at a masjid and how to find a healthy community.'],
-  ['menstruation-and-worship','Menstruation and worship: a guide for sisters','Worship during and after a period, with notes on scholarly differences.'],
-  ['modesty','Modesty','Clothing, interactions, and growing at a comfortable pace.'],
-  ['new-muslim-basics','New Muslim basics','A calm overview of what matters now and what can wait.'],
-  ['prayer','Understanding prayer (salah)','The five prayers, their times, and how prayer is performed.'],
-  ['prophet-muhammad','Prophet Muhammad and his life story (seerah)','An introduction to the Prophet’s life and example.'],
-  ['purification','Purification in Islam','Wudu, ghusl, and common questions about ritual cleanliness.'],
-  ['questions-and-doubts','Questions and doubts','Making space for questions without online overload.'],
-  ['quran','The Quran: a beginner’s guide','Translations, where to begin, and how to get help with difficult verses.'],
-  ['thinking-about-islam','Thinking about Islam?','A gentle first look at Islam and what saying the Shahada involves.'],
-  ['why-muslims-differ','Why Muslims differ: schools and labels','Why practices can differ and how to approach those differences.'],
-  ['wills-and-inheritance','Wills and inheritance','Muslim wills, inheritance, and Canadian law.']
- ];
- const openTopic=slug=>Linking.openURL(`https://www.revertguide.com/en/topics${slug?`/${slug}`:''}`).catch(()=>Alert.alert('Unable to open topic','Please try again.'));
+ const{learnView}=useContext(Ctx);
  return<View style={{paddingTop:4}}>
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12}}>
-   <View style={{flex:1}}>
-    <T serif style={{fontSize:27,lineHeight:32}}>Grow in faith</T>
-    <M style={{fontSize:12,lineHeight:17,marginTop:4}}>At your own pace, one step at a time.</M>
-   </View>
-   <View style={{width:48,height:48,alignItems:'center',justifyContent:'center'}}>
-    <Svg width={48} height={48} viewBox="0 0 48 48" style={{position:'absolute'}}><Circle cx="24" cy="24" r="20" stroke={P.line} strokeWidth="2" fill="none"/><Circle cx="24" cy="24" r="20" stroke={P.clay} strokeWidth="2" fill="none" strokeLinecap="round" strokeDasharray={`${2*Math.PI*20} ${2*Math.PI*20}`} strokeDashoffset={2*Math.PI*20*(1-completed/total)} rotation="-90" origin="24,24"/></Svg>
-    <T style={{fontSize:11,lineHeight:13,fontWeight:'600'}}>{completed}</T><M style={{fontSize:8,lineHeight:9}}>/{total}</M>
-   </View>
+  <LearnSegments/>
+  {learnView==='quran'?<Quran/>:learnView==='questions'?<Questions embedded/>:<LearnPath/>}
+ </View>
+}
+
+function WeekRhythm({days,now}){
+ const{P}=useContext(Ctx),set=new Set(days||[]),today=new Date(now),start=new Date(today);
+ start.setDate(today.getDate()-((today.getDay()+6)%7));
+ return<View style={{flexDirection:'row',justifyContent:'space-between',marginTop:14}}>
+  {['M','T','W','T','F','S','S'].map((l,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const k=dayKey(d),on=set.has(k),isToday=k===dayKey(today),future=d>today&&!isToday;
+   return<View key={i} accessibilityLabel={`${d.toLocaleDateString('en-GB',{weekday:'long'})}${on?', learned':''}`} style={{alignItems:'center',gap:5}}>
+    <View style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:on?P.clay:future?'transparent':P.soft,borderWidth:isToday&&!on?2:0,borderColor:P.clay}}>
+     {on?<Ic n="checkmark" s={16} c="#fff"/>:null}
+    </View>
+    <M style={{fontSize:12,color:isToday?P.ink:P.mut,fontWeight:isToday?'600':'400'}}>{l}</M>
+   </View>})}
+ </View>
+}
+
+function PathNode({state,icon,label,offset,bubble,color,edge,onPress}){
+ const{P}=useContext(Ctx),pulse=useRef(new Animated.Value(0)).current,current=state==='current';
+ useEffect(()=>{if(!current)return;const loop=Animated.loop(Animated.sequence([Animated.timing(pulse,{toValue:1,duration:1100,useNativeDriver:true}),Animated.timing(pulse,{toValue:0,duration:1100,useNativeDriver:true})]));loop.start();return()=>loop.stop()},[current,pulse]);
+ const size=current?72:62,locked=state==='locked',bg=locked?P.soft:color,shade=locked?P.line:edge;
+ return<View style={{alignItems:'center',marginTop:bubble?6:14,transform:[{translateX:offset}]}}>
+  {bubble&&<View style={{alignItems:'center',marginBottom:8}}>
+   <View style={{backgroundColor:P.card,borderColor:P.line,borderWidth:1.5,borderRadius:14,paddingVertical:7,paddingHorizontal:14}}><T style={{fontSize:13,fontWeight:'700',color:color,letterSpacing:.3}}>{bubble}</T></View>
+   <View style={{width:12,height:12,backgroundColor:P.card,borderRightWidth:1.5,borderBottomWidth:1.5,borderColor:P.line,transform:[{rotate:'45deg'}],marginTop:-7}}/>
+  </View>}
+  <View style={{width:size+16,height:size+16,alignItems:'center',justifyContent:'center'}}>
+   {current&&<Animated.View pointerEvents="none" style={{position:'absolute',width:size+16,height:size+16,borderRadius:(size+16)/2,borderWidth:3,borderColor:color,opacity:pulse.interpolate({inputRange:[0,1],outputRange:[.25,.7]}),transform:[{scale:pulse.interpolate({inputRange:[0,1],outputRange:[.94,1.04]})}]}}/>}
+   <Pressable accessibilityRole="button" accessibilityLabel={`${label}${state==='done'?', completed':locked?', locked':', start'}`} accessibilityState={{disabled:locked}} disabled={locked} onPress={onPress}
+    style={({pressed})=>({width:size,height:size,borderRadius:size/2,backgroundColor:bg,borderBottomWidth:pressed?2:6,borderColor:shade,marginTop:pressed?4:0,alignItems:'center',justifyContent:'center'})}>
+    <Ic n={state==='done'?'checkmark':locked?'lock-closed':icon} s={current?30:26} c={locked?P.mut:'#fff'}/>
+   </Pressable>
   </View>
-  <View style={{flexDirection:'row',gap:5,marginTop:17,marginBottom:25}}>{MODS.map(m=>{const progress=s.done.includes(m)?G[m].steps.length:Math.min(G[m].steps.length,s.prog[m]||0);return<View key={m} style={{height:3,flex:1,borderRadius:3,backgroundColor:P.line,overflow:'hidden'}}><View style={{height:3,width:`${progress/G[m].steps.length*100}%`,backgroundColor:P.clay}}/></View>})}</View>
-  <Label style={{marginBottom:9}}>Up next</Label>
-  <Pressable accessibilityRole="button" accessibilityLabel={`${allComplete?'Review':featureStarted?'Continue':'Begin'} ${moduleTitle(featured)}${featureStarted?`, ${featureStep.t}`:''}`} onPress={()=>openGuide(featured,pn,featuredProgress)} style={{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:21,overflow:'hidden'}}>
-   <View style={{height:137,backgroundColor:P.soft}}>
-    <Image source={require('./assets/learning-quran-corner-mobile.jpg')} accessibilityLabel="An open Qur’an on a wooden stand in a sunlit reading corner" style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
-    {!featureStarted&&!allComplete&&<View style={{position:'absolute',left:13,top:12,flexDirection:'row',alignItems:'center',gap:5,borderRadius:99,backgroundColor:'#FFFFFFE8',paddingHorizontal:10,paddingVertical:6}}><Ic n="sparkles" s={12} c={P.clay}/><Label style={{color:P.clay,letterSpacing:1}}>Start here</Label></View>}
-   </View>
-   <View style={{padding:14}}>
-    {allComplete?<Label style={{color:P.clay,letterSpacing:1.1,marginBottom:4}}>Journey complete</Label>:featureStarted&&<Label style={{color:P.clay,letterSpacing:1.1,marginBottom:4}}>{moduleTitle(featured)} · Step {featuredProgress+1} of {G[featured].steps.length}</Label>}
-    <T serif style={{fontSize:18,lineHeight:23}}>{allComplete?'You’ve completed every module':featureStarted?featureStep.t:featured==='shahada'?'Your first Shahada':G[featured].title}</T>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,marginTop:10}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:5,flex:1}}><Ic n={allComplete?'checkmark-circle-outline':'time-outline'} s={13} c={P.mut}/><M style={{fontSize:10}}>{allComplete?`${total} steps completed`:featureStarted?`${Math.max(1,Math.ceil(G[featured].min/G[featured].steps.length))} min`:`${G[featured].steps.length} short steps · about ${G[featured].min} min`}</M></View>
-     <View style={{flexDirection:'row',alignItems:'center',gap:7,backgroundColor:P.clay,borderRadius:99,paddingVertical:9,paddingHorizontal:14}}><T style={{fontSize:11,color:'#fff',fontWeight:'600'}}>{allComplete?'Review':featureStarted?'Continue':'Begin'}</T><Ic n="arrow-forward" s={14} c="#fff"/></View>
+ </View>
+}
+
+function LearnPath(){
+ const{P,s,now,openGuide,setLearnView,up}=useContext(Ctx),st=pst(s.loc,new Date(now)),pn=(st.cur||st.next).n;
+ const[topicsOpen,setTopicsOpen]=useState(false);
+ const total=UNITS.reduce((n,u)=>n+unitSteps(u).length,0),completed=UNITS.reduce((n,u)=>n+unitProgress(u,s),0);
+ const streak=streakOf(s.days,now),learnedToday=(s.days||[]).includes(dayKey(new Date(now)));
+ const unitDone=u=>unitProgress(u,s)>=unitSteps(u).length;
+ const unlocked=(u,i)=>i===0||unitDone(UNITS[i-1])||unitProgress(u,s)>0;
+ const activeIndex=UNITS.findIndex((u,i)=>unlocked(u,i)&&!unitDone(u));
+ const openStep=(u,i)=>{if(u.kind==='quran'){up({quranVerse:i});setLearnView('quran')}else openGuide(u.id,pn,i)};
+ const openTopic=slug=>Linking.openURL(`https://www.revertguide.com/en/topics${slug?`/${slug}`:''}`).catch(()=>Alert.alert('Unable to open topic','Please try again.'));
+ const active=activeIndex>=0?UNITS[activeIndex]:null,activeStep=active?unitProgress(active,s):0;
+ let offsetIndex=0;
+ return<View>
+  <T serif style={{fontSize:30,lineHeight:36}}>Grow in faith</T>
+  <M style={{fontSize:14,lineHeight:20,marginTop:4,color:P.mut}}>One small step at a time. There’s no rush.</M>
+
+  <Card style={{marginTop:16,padding:16}}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+    <View style={{width:46,height:46,borderRadius:23,backgroundColor:streak?'#F6E3C8':P.soft,alignItems:'center',justifyContent:'center'}}><Ic n={streak?'sunny':'sunny-outline'} s={24} c={streak?'#B5701A':P.mut}/></View>
+    <View style={{flex:1}}>
+     <T style={{fontSize:17,fontWeight:'700'}}>{streak?`${streak} ${streak===1?'day':'days'} in a row`:'Start your rhythm'}</T>
+     <M style={{fontSize:13,lineHeight:18,marginTop:1}}>{learnedToday?'You learned something today. Well done.':streak?'One step today keeps it going.':'Any small step counts.'}</M>
     </View>
+    <View style={{alignItems:'flex-end'}}><T style={{fontSize:17,fontWeight:'700',color:P.clay}}>{completed}</T><M style={{fontSize:12}}>of {total} steps</M></View>
    </View>
-  </Pressable>
-  <Label style={{marginTop:27,marginBottom:9}}>All modules</Label>
-  <Card style={{padding:0,marginTop:0,borderRadius:18,overflow:'hidden'}}>
-   {MODS.map((m,index)=>{
-    const g=G[m],done=s.done.includes(m),progress=done?g.steps.length:Math.min(g.steps.length,s.prog[m]||0),isOpen=expanded===m,circumference=2*Math.PI*11;
-    return <View key={m} style={{borderTopWidth:index?1:0,borderColor:P.line}}>
-     <Pressable accessibilityRole="button" accessibilityState={{expanded:isOpen}} onPress={()=>setExpanded(isOpen?null:m)} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:14,paddingVertical:12}}>
-      <View style={{width:27,height:27,alignItems:'center',justifyContent:'center'}}>
-       <Svg width={27} height={27} viewBox="0 0 27 27" style={{position:'absolute'}}><Circle cx="13.5" cy="13.5" r="11" stroke={P.line} strokeWidth="2" fill="none"/><Circle cx="13.5" cy="13.5" r="11" stroke={P.clay} strokeWidth="2" fill="none" strokeLinecap="round" strokeDasharray={`${circumference} ${circumference}`} strokeDashoffset={circumference*(1-progress/g.steps.length)} rotation="-90" origin="13.5,13.5"/></Svg>
-       {done&&<Ic n="checkmark" s={13} c={P.clay}/>}
-      </View>
-      <View style={{flex:1}}><T style={{fontSize:13,fontWeight:'500'}}>{moduleTitle(m)}</T><M style={{fontSize:10}}>{progress} of {g.steps.length} steps · {g.min} min</M></View>
-      <Ic n={isOpen?'chevron-up':'chevron-down'} s={15} c={P.mut}/>
-     </Pressable>
-     {isOpen&&<View style={{paddingLeft:53,paddingRight:14,paddingBottom:10}}>
-      {g.steps.map((step,i)=>{
-       const complete=done||i<progress,isNext=!done&&i===progress;
-       return <Pressable key={step.t} accessibilityRole="button" onPress={()=>openGuide(m,pn,i)} style={{minHeight:32,flexDirection:'row',alignItems:'center',gap:8}}>
-        <T style={{flex:1,fontSize:11,color:isNext?P.clay:P.mut}}>{step.t}</T>
-        {complete?<Ic n="checkmark" s={13} c="#68816B"/>:isNext?<M style={{fontSize:9,color:P.clay}}>Next</M>:null}
-       </Pressable>
-      })}
-     </View>}
-    </View>
-   })}
+   <WeekRhythm days={s.days} now={now}/>
   </Card>
-  <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:19,marginBottom:10}}>
-   <View><T style={{fontSize:17,fontWeight:'600'}}>Explore topics</T><M>Guides for every part of your journey</M></View>
-   <View style={{flexDirection:'row',alignItems:'center',gap:7}}><M>{topics.length} guides</M><Ic n={topicsOpen?'chevron-up':'chevron-down'} s={17} c={P.mut}/></View>
+
+  {active&&<Pressable accessibilityRole="button" accessibilityLabel={`Continue: ${unitSteps(active)[activeStep].t}`} onPress={()=>openStep(active,activeStep)} style={({pressed})=>({marginTop:14,backgroundColor:active.color,borderRadius:22,borderBottomWidth:pressed?2:6,borderColor:active.edge,padding:16,flexDirection:'row',alignItems:'center',gap:12,marginBottom:pressed?4:0,transform:[{translateY:pressed?4:0}]})}>
+   <View style={{flex:1}}>
+    <T style={{color:'#FFFFFFCC',fontSize:12,fontWeight:'600',letterSpacing:.4}}>UP NEXT · {active.title}</T>
+    <T serif style={{color:'#fff',fontSize:20,lineHeight:26,marginTop:3}}>{unitSteps(active)[activeStep].t}</T>
+   </View>
+   <View style={{width:44,height:44,borderRadius:22,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><Ic n="play" s={20} c={active.color}/></View>
+  </Pressable>}
+
+  {UNITS.map((u,ui)=>{
+   const steps=unitSteps(u),p=unitProgress(u,s),open=unlocked(u,ui),done=unitDone(u);
+   return<View key={u.id} style={{marginTop:28}}>
+    <View style={{backgroundColor:open?u.color:P.soft,borderRadius:20,padding:16,flexDirection:'row',alignItems:'center',gap:12}}>
+     <View style={{flex:1}}>
+      <T style={{fontSize:12,fontWeight:'700',letterSpacing:.6,color:open?'#FFFFFFCC':P.mut}}>UNIT {ui+1}{done?' · COMPLETE':''}</T>
+      <T style={{fontSize:19,fontWeight:'700',color:open?'#fff':P.ink,marginTop:2}}>{u.title}</T>
+      <T style={{fontSize:14,color:open?'#FFFFFFD9':P.mut,marginTop:2}}>{u.sub} · {p}/{steps.length}</T>
+     </View>
+     {open&&<Pressable accessibilityRole="button" accessibilityLabel={`Review ${u.title} from the start`} onPress={()=>openStep(u,0)} style={{width:44,height:44,borderRadius:14,borderWidth:2,borderColor:'#FFFFFF66',alignItems:'center',justifyContent:'center'}}><Ic n="book-outline" s={20} c="#fff"/></Pressable>}
+    </View>
+    {!open?<View style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:16,paddingTop:12}}><Ic n="lock-closed-outline" s={15} c={P.mut}/><M style={{fontSize:13}}>{steps.length} steps · opens after {UNITS[ui-1].title.toLowerCase()}</M></View>:
+    <View style={{alignItems:'center',paddingTop:6}}>
+     {steps.map((step,i)=>{
+      const state=done||i<p?'done':open&&i===p?'current':'locked',isActive=state==='current'&&ui===activeIndex;
+      const offset=PATH_OFFSETS[offsetIndex++%PATH_OFFSETS.length];
+      return<PathNode key={i} state={state} icon={u.icon} label={`${u.title}, step ${i+1}: ${step.t}`} offset={offset} bubble={isActive?(p>0?'CONTINUE':'START'):null} color={u.color} edge={u.edge} onPress={()=>openStep(u,i)}/>
+     })}
+    </View>}
+   </View>
+  })}
+
+  <Card style={{marginTop:30,padding:16,flexDirection:'row',alignItems:'center',gap:12,backgroundColor:P.soft}}>
+   <View style={{width:44,height:44,borderRadius:22,backgroundColor:P.card,alignItems:'center',justifyContent:'center'}}><Ic n="chatbubbles-outline" s={20} c={P.clay}/></View>
+   <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>Stuck on something?</T><M style={{fontSize:13,lineHeight:18}}>Ask privately. Reviewed answers from the community.</M></View>
+   <Pressable accessibilityRole="button" onPress={()=>setLearnView('questions')} style={{minHeight:44,justifyContent:'center',paddingHorizontal:14,borderRadius:99,backgroundColor:P.clay}}><T style={{color:'#fff',fontWeight:'600',fontSize:14}}>Ask</T></Pressable>
+  </Card>
+
+  <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:26,marginBottom:10,minHeight:44}}>
+   <View><T style={{fontSize:18,fontWeight:'700'}}>Keep exploring</T><M style={{fontSize:13}}>Guides for every part of your journey</M></View>
+   <View style={{flexDirection:'row',alignItems:'center',gap:7}}><M style={{fontSize:13}}>{LEARN_TOPICS.length} guides</M><Ic n={topicsOpen?'chevron-up':'chevron-down'} s={18} c={P.mut}/></View>
   </Pressable>
   {topicsOpen&&<Card style={{paddingVertical:0,paddingHorizontal:13,marginTop:0,borderRadius:20}}>
-   {topics.map(([slug,title,description],i)=><Pressable key={slug} accessibilityRole="link" onPress={()=>openTopic(slug)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:11,borderTopWidth:i?1:0,borderColor:P.line}}>
-    <View style={{width:30,height:30,borderRadius:10,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n="book-outline" s={15} c={P.clay}/></View>
-    <View style={{flex:1}}><T style={{fontSize:12,fontWeight:'500'}}>{title}</T><M style={{fontSize:10,lineHeight:14,marginTop:2}}>{description}</M></View><Ic n="open-outline" s={15} c={P.mut}/>
+   {LEARN_TOPICS.map(([slug,title,description],i)=><Pressable key={slug} accessibilityRole="link" onPress={()=>openTopic(slug)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:12,borderTopWidth:i?1:0,borderColor:P.line}}>
+    <View style={{width:34,height:34,borderRadius:11,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n="book-outline" s={16} c={P.clay}/></View>
+    <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'600'}}>{title}</T><M style={{fontSize:13,lineHeight:18,marginTop:2}}>{description}</M></View><Ic n="open-outline" s={16} c={P.mut}/>
    </Pressable>)}
-   <Pressable accessibilityRole="link" onPress={()=>openTopic('')} style={{paddingVertical:13,alignItems:'center',borderTopWidth:1,borderColor:P.line}}><T style={{fontSize:12,color:P.clay,fontWeight:'600'}}>Visit all Revert Guide topics</T></Pressable>
+   <Pressable accessibilityRole="link" onPress={()=>openTopic('')} style={{paddingVertical:14,alignItems:'center',borderTopWidth:1,borderColor:P.line}}><T style={{fontSize:14,color:P.clay,fontWeight:'600'}}>Visit all Revert Guide topics</T></Pressable>
   </Card>}
-  <M style={{textAlign:'center',marginTop:18,paddingHorizontal:10,marginBottom:8}}>Small differences between schools of thought are normal. Follow what your local mosque teaches.</M>
- </View>}
+  <M style={{textAlign:'center',fontSize:13,lineHeight:19,marginTop:18,paddingHorizontal:10,marginBottom:8}}>Small differences between schools of thought are normal. Follow what your local mosque teaches.</M>
+ </View>
+}
+
+function Celebrate({info,close}){
+ const{P,s,now}=useContext(Ctx),scale=useRef(new Animated.Value(.6)).current;
+ useEffect(()=>{if(info){scale.setValue(.6);Animated.spring(scale,{toValue:1,friction:4,useNativeDriver:true}).start()}},[info,scale]);
+ if(!info)return null;
+ const u=UNITS.find(x=>x.id===info.id)||UNITS[0],streak=streakOf(s.days,now),steps=unitSteps(u).length;
+ return<Sheet open={!!info} onClose={close}>
+  <View style={{alignItems:'center',paddingTop:8}}>
+   <Animated.View style={{width:96,height:96,borderRadius:48,backgroundColor:u.color,borderBottomWidth:6,borderColor:u.edge,alignItems:'center',justifyContent:'center',transform:[{scale}]}}><Ic n="checkmark" s={48} c="#fff"/></Animated.View>
+   <T serif style={{fontSize:28,lineHeight:34,marginTop:16,textAlign:'center'}}>{info.unit?'Unit complete':'Lesson complete'}</T>
+   <M style={{fontSize:15,lineHeight:21,textAlign:'center',marginTop:4,paddingHorizontal:12}}>You finished {u.title.toLowerCase()}. May Allah make it easy for you.</M>
+  </View>
+  <View style={{flexDirection:'row',gap:10}}>
+   {[[`${steps}`,'steps learned','checkmark-done',u.color],[`${streak}`,streak===1?'day in a row':'days in a row','sunny','#B5701A']].map(([v,l,ic,c])=><View key={l} style={{flex:1,borderWidth:2,borderColor:P.line,borderRadius:18,padding:14,alignItems:'center',backgroundColor:P.card}}>
+    <Ic n={ic} s={22} c={c}/><T style={{fontSize:22,fontWeight:'700',marginTop:4}}>{v}</T><M style={{fontSize:13}}>{l}</M>
+   </View>)}
+  </View>
+  <Btn label="Continue" onPress={close} style={{minHeight:50,justifyContent:'center'}}/>
+ </Sheet>
+}
 
 function QuranStoryCard({story,variant,onPress}){
  const{P}=useContext(Ctx);
@@ -369,7 +459,7 @@ function Quran(){
  const{P,s,up}=useContext(Ctx),[readOpen,setReadOpen]=useState(true),[meaningVisible,setMeaningVisible]=useState(true),[story,setStory]=useState(null),[storiesExpanded,setStoriesExpanded]=useState(false),[playing,setPlaying]=useState(false);
  const verseIndex=Math.max(0,Math.min(FATIHA.length-1,s.quranVerse||0)),verse=FATIHA[verseIndex],bookmarks=s.quranBookmarks||[],bookmarked=bookmarks.includes(verseIndex);
  const tafseerProgress=Math.max(1,Math.min(QURAN_TAFSEER.length,s.quranTafseerProgress||1)),tafseerIndex=Math.min(tafseerProgress,QURAN_TAFSEER.length-1),tafseer=QURAN_TAFSEER[tafseerIndex],tafseerDone=tafseerProgress===QURAN_TAFSEER.length;
- const changeVerse=delta=>up({quranVerse:Math.max(0,Math.min(FATIHA.length-1,verseIndex+delta))});
+ const changeVerse=delta=>{const next=Math.max(0,Math.min(FATIHA.length-1,verseIndex+delta));up(o=>delta>0?{quranVerse:next,fatihaProg:Math.max(o.fatihaProg||0,next===FATIHA.length-1?FATIHA.length:next),days:withToday(o.days)}:{quranVerse:next})};
  const toggleBookmark=()=>up(o=>{const current=o.quranBookmarks||[],next=current.includes(verseIndex)?current.filter(index=>index!==verseIndex):[...current,verseIndex];return{quranBookmarks:next}});
  const playVerse=()=>{Speech.stop();Speech.speak(verse.ar,{language:'ar-SA',rate:.75})};
  const playTafseer=()=>{
@@ -550,7 +640,7 @@ function Community(){
  </View>}
 
 /* ---------- Common questions ---------- */
-function Questions(){
+function Questions({embedded}){
   const{P}=useContext(Ctx),[search,setSearch]=useState(''),[category,setCategory]=useState('All'),[questions,setQuestions]=useState([]),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState(''),[reload,setReload]=useState(0),[selectedId,setSelectedId]=useState(null),[detail,setDetail]=useState(null),[detailError,setDetailError]=useState(''),[detailLoading,setDetailLoading]=useState(false);
   useEffect(()=>{
    let active=true;
@@ -589,8 +679,8 @@ function Questions(){
    </Card>
   </Pressable>;
   return<View style={{paddingTop:8,marginHorizontal:2}}>
-   <Label style={{color:P.clay}}>Community</Label>
-   <H1 style={{fontSize:29,lineHeight:34,marginTop:7,marginBottom:5}}>Common questions</H1>
+   {!embedded&&<Label style={{color:P.clay}}>Community</Label>}
+   <H1 style={{fontSize:29,lineHeight:34,marginTop:embedded?0:7,marginBottom:5}}>Common questions</H1>
    <M style={{fontSize:13,lineHeight:19,marginBottom:16}}>A welcoming place to ask, learn, and support one another.</M>
    <View style={{flexDirection:'row',alignItems:'center',gap:9,backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:16,paddingHorizontal:13}}>
     <Ic n="search" s={18} c={P.mut}/>
