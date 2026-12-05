@@ -9,6 +9,7 @@ import Svg,{Circle,G as SG,Path,Text as SText} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
 import {COURSE} from './lib/learning';
+import {STORIES,DUAS,ayahOfDay,duaForNow} from './lib/content';
 import {getCommunityQuestion,listCommunityQuestions,QUESTION_CATEGORIES,submitCommunityQuestion,supabaseConfigured} from './lib/communityQuestions';
 
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
@@ -53,12 +54,6 @@ const QURAN_TAFSEER=[
  {title:'Worship and help',text:'The verse joins worship with asking for help. It expresses devotion while acknowledging that people need guidance and support.'},
  {title:'A prayer for guidance',text:'The request for the straight path is made in the plural: “guide us.” It is a prayer for a community, not only for oneself.'},
  {title:'The path of those blessed',text:'The final verse asks for the path of those given favour and for protection from going astray. It invites reflection on the company and choices that shape us.'}
-];
-const QURAN_STORIES=[
- {id:'musa',title:'Mūsā & the sea',badge:'NEW',meta:'Ṭā-Hā · 6 min',reference:'Ṭā-Hā 20:77–79',image:require('./assets/quran-story-golden-sea.jpg'),description:'With danger behind them and the sea ahead, Mūsā is told to strike the water. The sea parts, and the story becomes a powerful reminder of trust and deliverance.'},
- {id:'yusuf',title:'Yūsuf’s patience',meta:'Yūsuf · 8 min',reference:'Yūsuf 12:18, 12:90',image:require('./assets/quran-story-desert-well-mobile.jpg'),description:'Separated from his family, Yūsuf faces hardship with patience and faith. The Qur’an follows his journey from the well to reunion, and reflects on how hardship can turn toward mercy.'},
- {id:'maryam',title:'Maryam & the palm',meta:'Maryam · 5 min',reference:'Maryam 19:23–26',image:require('./assets/quran-story-desert-palm-mobile.jpg'),description:'In a moment of great difficulty, Maryam is comforted and guided to the palm tree and a stream. The passage speaks to care, sustenance, and dignity.'},
- {id:'cave',title:'The youths of the cave',badge:'FOR FRIDAYS',meta:'Al-Kahf · 9 min',reference:'Al-Kahf 18:9–26',image:require('./assets/quran-story-sunlit-cave.jpg'),description:'A group of young believers seek shelter in a cave and place their trust in God. Their story is a sign of faith, protection, and resurrection.'}
 ];
 const Ctx=createContext();
 const fmt=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
@@ -178,9 +173,10 @@ function Home(){
     </View>
    </Pressable>)}
   </View>
+  <AyahCard/>
   <Card style={{padding:0,overflow:'hidden',marginTop:24,shadowColor:'#30231c',shadowOpacity:.08,shadowRadius:16,shadowOffset:{width:0,height:7},elevation:2}}><Image source={require('./assets/home-welcome-pack-mobile.jpg')} accessibilityLabel="A Qur’an and welcome note in an open gift box" style={{width:'100%',height:222,backgroundColor:P.soft}} resizeMode="cover"/>
    <View style={{padding:16,paddingBottom:21}}><T serif style={{fontStyle:'italic',color:P.clay,fontSize:12}}>Our gift to you</T><T serif style={{fontSize:16,marginVertical:5}}>Your welcome pack</T><M style={{fontSize:12,lineHeight:18,marginBottom:12}}>A Qur’an in English, a guided prayer mat and a few gentle guides. Free for you, just £4.95 postage.</M><Btn label={s.order?'Request received':'Order my pack'} onPress={()=>!s.order&&setSheet('order')}/></View></Card>
-  <T serif style={{textAlign:'center',fontStyle:'italic',fontSize:12,color:P.mut,marginTop:34,marginBottom:8,paddingHorizontal:8,lineHeight:18}}>“{q[0]}”</T><Label style={{textAlign:'center',marginBottom:18}}>Qur’an {q[1]}</Label></View>}
+  <View style={{height:24}}/></View>}
 
 /* ---------- Prayer ---------- */
 function Prayer(){
@@ -282,10 +278,10 @@ function Star8({size=24,color,opacity=1}){
 
 function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
- const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['questions','Questions','chatbubbles-outline']];
+ const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['duas','Duas','hand-left-outline'],['questions','Ask','chatbubbles-outline']];
  return<View accessibilityRole="tablist" style={{flexDirection:'row',backgroundColor:P.soft,borderRadius:99,padding:4,marginBottom:18}}>
-  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>setLearnView(id)} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
-   <Ic n={icon} s={16} c={on?P.clay:P.mut}/><T style={{fontSize:14,fontWeight:on?'600':'400',color:on?P.ink:P.mut}}>{label}</T>
+  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>setLearnView(id)} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
+   <Ic n={icon} s={15} c={on?P.clay:P.mut}/><T style={{fontSize:14,fontWeight:on?'600':'400',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
  </View>
 }
@@ -294,7 +290,7 @@ function Learn(){
  const{learnView}=useContext(Ctx);
  return<View style={{paddingTop:4}}>
   <LearnSegments/>
-  {learnView==='quran'?<Quran/>:learnView==='questions'?<Questions embedded/>:<LearnPath/>}
+  {learnView==='quran'?<Quran/>:learnView==='duas'?<Duas/>:learnView==='questions'?<Questions embedded/>:<LearnPath/>}
  </View>
 }
 
@@ -575,156 +571,214 @@ function Celebrate({info,close}){
  </Sheet>
 }
 
-function QuranStoryCard({story,variant,onPress}){
- const{P}=useContext(Ctx);
- const base={borderRadius:22,overflow:'hidden',backgroundColor:P.card,borderColor:P.line,borderWidth:1};
- if(variant==='featured')return<Pressable accessibilityRole="button" accessibilityLabel={`Read the story of ${story.title}`} onPress={onPress} style={[base,{height:242,padding:10,flexDirection:'row',alignItems:'stretch',gap:8}]}>
-  <View style={{flex:1,paddingHorizontal:10,paddingVertical:12,justifyContent:'space-between'}}>
+const ARABIC_FONT=Platform.select({ios:'Geeza Pro',android:'serif',web:'serif',default:'serif'});
+
+/* ---------- Ayah of the day (Home) ---------- */
+function AyahCard(){
+ const{P,s,up,now}=useContext(Ctx),a=ayahOfDay(new Date(now)),saved=(s.savedAyahs||[]).includes(a.ref);
+ return<View style={{marginTop:26,borderRadius:26,overflow:'hidden',backgroundColor:'#1D2A33',minHeight:250}}>
+  <Image source={require('./assets/quran-ayah-reflection-bg-mobile.jpg')} accessible={false} style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
+  <View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(12,18,26,.2)'}}/>
+  <Scrim height="80%" rgb="12,18,26" max={.8}/>
+  <View pointerEvents="none" style={{position:'absolute',right:-30,bottom:-30}}><Star8 size={150} color="#fff" opacity={.08}/></View>
+  <View style={{flex:1,padding:18,justifyContent:'space-between',minHeight:250}}>
+   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'rgba(255,255,255,.16)',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><Ic n="sunny-outline" s={14} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ayah of the day</T></View>
+    <View style={{flexDirection:'row',gap:8}}>
+     <Pressable accessibilityRole="button" accessibilityLabel="Listen to the ayah" onPress={()=>{Speech.stop();Speech.speak(a.ar,{language:'ar-SA',rate:.7})}} style={{width:44,height:44,borderRadius:22,backgroundColor:'rgba(255,255,255,.16)',alignItems:'center',justifyContent:'center'}}><Ic n="volume-high-outline" s={19} c="#fff"/></Pressable>
+     <Pressable accessibilityRole="button" accessibilityLabel={saved?'Remove from saved':'Save this ayah'} onPress={()=>up(o=>{const l=o.savedAyahs||[];return{savedAyahs:l.includes(a.ref)?l.filter(x=>x!==a.ref):[...l,a.ref]}})} style={{width:44,height:44,borderRadius:22,backgroundColor:'rgba(255,255,255,.16)',alignItems:'center',justifyContent:'center'}}><Ic n={saved?'heart':'heart-outline'} s={19} c={saved?'#F4B9A8':'#fff'}/></Pressable>
+    </View>
+   </View>
+   <View style={{marginTop:22}}>
+    <T style={{fontFamily:ARABIC_FONT,fontSize:30,lineHeight:50,textAlign:'right',writingDirection:'rtl',color:'#fff',textShadowColor:'rgba(0,0,0,.5)',textShadowRadius:6}}>{a.ar}</T>
+    <T serif style={{color:'#fff',fontSize:20,lineHeight:27,marginTop:6,textShadowColor:'rgba(0,0,0,.5)',textShadowRadius:6}}>“{a.en}”</T>
+    <T style={{color:'#FFFFFFCC',fontSize:13,marginTop:8,fontWeight:'600'}}>{a.ref}</T>
+   </View>
+  </View>
+ </View>
+}
+
+/* A soft bottom fade built from thin bands, so photos darken smoothly behind text */
+function Scrim({height='60%',rgb='14,10,8',max=.8,steps=22}){
+ return<View pointerEvents="none" style={{position:'absolute',left:0,right:0,bottom:0,height}}>
+  {Array.from({length:steps},(_,i)=><View key={i} style={{flex:1,backgroundColor:`rgba(${rgb},${(max*Math.pow((i+1)/steps,1.6)).toFixed(3)})`}}/>)}
+ </View>
+}
+
+/* ---------- Stories: rings, poster and full-screen viewer ---------- */
+function StoryRings({onOpen}){
+ const{P,s}=useContext(Ctx),read=s.storiesRead||[];
+ return<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:14,paddingRight:8}} style={{marginHorizontal:-2}}>
+  {STORIES.map(st=>{const seen=read.includes(st.id);return<Pressable key={st.id} accessibilityRole="button" accessibilityLabel={`Story: ${st.title}${seen?', read':''}`} onPress={()=>onOpen(st)} style={{alignItems:'center',width:78}}>
+   <View style={{width:76,height:76,borderRadius:38,padding:3,borderWidth:3,borderColor:seen?P.line:'#D98A1E'}}>
+    <View style={{flex:1,borderRadius:35,overflow:'hidden',borderWidth:2,borderColor:P.bg}}><Image source={st.image} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/></View>
+   </View>
+   <T numberOfLines={1} style={{fontSize:13,marginTop:6,fontWeight:seen?'400':'600',color:seen?P.mut:P.ink}}>{st.short}</T>
+  </Pressable>})}
+ </ScrollView>
+}
+
+function StoryPoster({story,onOpen}){
+ return<Pressable accessibilityRole="button" accessibilityLabel={`Read the story: ${story.title}`} onPress={()=>onOpen(story)} style={({pressed})=>({height:320,borderRadius:26,overflow:'hidden',backgroundColor:'#2A211B',transform:[{scale:pressed?.985:1}]})}>
+  <Image source={story.image} accessible={false} style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
+  <Scrim height="75%" rgb="20,14,10" max={.88}/>
+  <View style={{flex:1,padding:20,justifyContent:'space-between'}}>
+   {story.badge?<View style={{alignSelf:'flex-start',backgroundColor:'#D98A1E',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'700'}}>{story.badge}</T></View>:<View/>}
    <View>
-    <View style={{alignSelf:'flex-start',backgroundColor:P.soft,borderRadius:8,paddingHorizontal:9,paddingVertical:5,marginBottom:11}}><Label style={{color:P.clay,letterSpacing:1}}>New</Label></View>
-    <T serif style={{fontSize:22,lineHeight:25}}>{story.title}</T>
-    <M style={{fontSize:11,marginTop:8}}>{story.meta}</M>
+    <T style={{color:'#FFFFFFCC',fontSize:13,fontWeight:'600'}}>Story of the week · {story.meta}</T>
+    <T serif style={{color:'#fff',fontSize:32,lineHeight:38,marginTop:4}}>{story.title}</T>
+    <T numberOfLines={2} style={{color:'#FFFFFFE0',fontSize:15,lineHeight:21,marginTop:6}}>{story.pages[0]}</T>
+    <View style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:14,backgroundColor:'#fff',borderRadius:99,paddingHorizontal:18,minHeight:44}}><T style={{fontSize:15,fontWeight:'700',color:'#2A211B'}}>Read the story</T><Ic n="arrow-forward" s={17} c="#2A211B"/></View>
    </View>
-   <View style={{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:7,backgroundColor:P.clay,borderRadius:99,paddingVertical:10,paddingHorizontal:15}}>
-    <T style={{fontSize:12,color:'#fff',fontWeight:'600'}}>Read</T><Ic n="arrow-forward" s={14} c="#fff"/>
-   </View>
-  </View>
-  <Image source={story.image} accessibilityLabel={`${story.title} story illustration`} style={{width:'48%',height:'100%',borderRadius:17,backgroundColor:P.soft}} resizeMode="cover"/>
- </Pressable>;
- if(variant==='wide')return<Pressable accessibilityRole="button" accessibilityLabel={`Read the story of ${story.title}`} onPress={onPress} style={[base,{minHeight:122,padding:10,flexDirection:'row',alignItems:'center',gap:13}]}>
-  <Image source={story.image} accessibilityLabel={`${story.title} story illustration`} style={{width:98,height:100,borderRadius:17,backgroundColor:P.soft}} resizeMode="cover"/>
-  <View style={{flex:1,justifyContent:'center'}}>
-   <Label style={{color:P.clay,letterSpacing:1.4,marginBottom:5}}>{story.badge}</Label>
-   <T serif style={{fontSize:18,lineHeight:22}}>{story.title}</T>
-   <M style={{fontSize:10,marginTop:6}}>{story.meta}</M>
-  </View>
-  <View style={{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:P.line,alignItems:'center',justifyContent:'center'}}><Ic n="arrow-forward" s={17} c={P.ink}/></View>
- </Pressable>;
- return<Pressable accessibilityRole="button" accessibilityLabel={`Read the story of ${story.title}`} onPress={onPress} style={[base,{height:236,padding:8}]}>
-  <Image source={story.image} accessibilityLabel={`${story.title} story illustration`} style={{width:'100%',height:130,borderRadius:16,backgroundColor:P.soft}} resizeMode="cover"/>
-  <View style={{flex:1,justifyContent:'space-between',paddingHorizontal:6,paddingTop:9,paddingBottom:5}}>
-   <T serif style={{fontSize:17,lineHeight:21}}>{story.title}</T>
-   <M style={{fontSize:10}}>{story.meta}</M>
   </View>
  </Pressable>
 }
 
+function StoryViewer({story,close}){
+ const{up}=useContext(Ctx),ins=useSafeAreaInsets(),[page,setPage]=useState(0),fade=useRef(new Animated.Value(1)).current;
+ useEffect(()=>{setPage(0)},[story&&story.id]);
+ if(!story)return null;
+ const total=story.pages.length+1,last=page===total-1;
+ const go=d=>{const n=page+d;if(n<0)return;if(n>=total){up(o=>({storiesRead:(o.storiesRead||[]).includes(story.id)?o.storiesRead:[...(o.storiesRead||[]),story.id]}));close();return}
+  fade.setValue(0);setPage(n);Animated.timing(fade,{toValue:1,duration:280,useNativeDriver:true}).start();if(n===total-1)up(o=>({storiesRead:(o.storiesRead||[]).includes(story.id)?o.storiesRead:[...(o.storiesRead||[]),story.id]}))};
+ return<Modal visible animationType="fade" onRequestClose={close}>
+  <View style={{flex:1,backgroundColor:'#120D0A'}}>
+   <Image source={story.image} accessible={false} style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
+   <View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,10,8,.28)'}}/>
+   <Scrim height="70%" max={.86}/>
+   <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,height:140,transform:[{rotate:'180deg'}]}}><Scrim height="100%" max={.45} steps={24}/></View>
+   <View style={{paddingTop:ins.top+10,paddingHorizontal:14}}>
+    <View style={{flexDirection:'row',gap:4}}>{Array.from({length:total},(_,i)=><View key={i} style={{flex:1,height:3,borderRadius:2,backgroundColor:i<=page?'#fff':'rgba(255,255,255,.35)'}}/>)}</View>
+    <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:12}}>
+     <View style={{width:38,height:38,borderRadius:19,overflow:'hidden',borderWidth:2,borderColor:'#fff'}}><Image source={story.image} accessible={false} style={{width:'100%',height:'100%'}}/></View>
+     <View style={{flex:1}}><T style={{color:'#fff',fontSize:15,fontWeight:'700'}}>{story.title}</T><T style={{color:'#FFFFFFB3',fontSize:12}}>{story.reference}</T></View>
+     <Pressable accessibilityRole="button" accessibilityLabel="Close story" onPress={close} hitSlop={10} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Ic n="close" s={28} c="#fff"/></Pressable>
+    </View>
+   </View>
+   <View style={{flex:1,flexDirection:'row'}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Previous page" onPress={()=>go(-1)} style={{flex:1}}/>
+    <Pressable accessibilityRole="button" accessibilityLabel={last?'Finish story':'Next page'} onPress={()=>go(1)} style={{flex:2}}/>
+   </View>
+   <Animated.View pointerEvents="box-none" style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:24,paddingBottom:ins.bottom+28,opacity:fade,transform:[{translateY:fade.interpolate({inputRange:[0,1],outputRange:[14,0]})}]}}>
+    {last?<>
+     <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:10}}><Star8 size={20} color="#D98A1E"/><T style={{color:'#F2C98A',fontSize:14,fontWeight:'700'}}>Reflection</T></View>
+     <T serif style={{color:'#fff',fontSize:25,lineHeight:34}}>{story.reflection}</T>
+     <View style={{flexDirection:'row',gap:10,marginTop:24}}>
+      <Pressable accessibilityRole="button" onPress={()=>{fade.setValue(1);setPage(0)}} style={{flex:1,minHeight:50,borderRadius:99,borderWidth:2,borderColor:'#FFFFFF80',alignItems:'center',justifyContent:'center'}}><T style={{color:'#fff',fontWeight:'700',fontSize:15}}>Read again</T></Pressable>
+      <Pressable accessibilityRole="button" onPress={close} style={{flex:1,minHeight:50,borderRadius:99,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><T style={{color:'#2A211B',fontWeight:'700',fontSize:15}}>Done</T></Pressable>
+     </View>
+    </>:<>
+     <T serif style={{color:'#fff',fontSize:26,lineHeight:36,textShadowColor:'rgba(0,0,0,.45)',textShadowRadius:8}}>{story.pages[page]}</T>
+     <T style={{color:'#FFFFFFB3',fontSize:13,marginTop:18}}>Tap to continue · {page+1} of {story.pages.length}</T>
+    </>}
+   </Animated.View>
+  </View>
+ </Modal>
+}
+
+/* ---------- Quran: reader with per-verse reflections ---------- */
 function Quran(){
- const{P,s,up}=useContext(Ctx),[readOpen,setReadOpen]=useState(true),[meaningVisible,setMeaningVisible]=useState(true),[story,setStory]=useState(null),[storiesExpanded,setStoriesExpanded]=useState(false),[playing,setPlaying]=useState(false);
- const verseIndex=Math.max(0,Math.min(FATIHA.length-1,s.quranVerse||0)),verse=FATIHA[verseIndex],bookmarks=s.quranBookmarks||[],bookmarked=bookmarks.includes(verseIndex);
- const tafseerProgress=Math.max(1,Math.min(QURAN_TAFSEER.length,s.quranTafseerProgress||1)),tafseerIndex=Math.min(tafseerProgress,QURAN_TAFSEER.length-1),tafseer=QURAN_TAFSEER[tafseerIndex],tafseerDone=tafseerProgress===QURAN_TAFSEER.length;
- const changeVerse=delta=>{const next=Math.max(0,Math.min(FATIHA.length-1,verseIndex+delta));up(o=>delta>0?{quranVerse:next,fatihaProg:Math.max(o.fatihaProg||0,next===FATIHA.length-1?FATIHA.length:next),days:withToday(o.days)}:{quranVerse:next})};
+ const{P,s,up}=useContext(Ctx),[meaningVisible,setMeaningVisible]=useState(true),[reflectOpen,setReflectOpen]=useState(false),[story,setStory]=useState(null),[playing,setPlaying]=useState(false);
+ const verseIndex=Math.max(0,Math.min(FATIHA.length-1,s.quranVerse||0)),verse=FATIHA[verseIndex],bookmarks=s.quranBookmarks||[],bookmarked=bookmarks.includes(verseIndex),tafseer=QURAN_TAFSEER[verseIndex];
+ const changeVerse=delta=>{Speech.stop();setPlaying(false);const next=Math.max(0,Math.min(FATIHA.length-1,verseIndex+delta));up(o=>delta>0?{quranVerse:next,fatihaProg:Math.max(o.fatihaProg||0,next===FATIHA.length-1?FATIHA.length:next),days:withToday(o.days)}:{quranVerse:next})};
  const toggleBookmark=()=>up(o=>{const current=o.quranBookmarks||[],next=current.includes(verseIndex)?current.filter(index=>index!==verseIndex):[...current,verseIndex];return{quranBookmarks:next}});
  const playVerse=()=>{Speech.stop();Speech.speak(verse.ar,{language:'ar-SA',rate:.75})};
- const playTafseer=()=>{
-  if(playing){Speech.stop();setPlaying(false);return}
-  setPlaying(true);
-  Speech.speak(tafseer.text,{language:'en',rate:.92,onDone:()=>{setPlaying(false);if(!tafseerDone)up({quranTafseerProgress:Math.min(QURAN_TAFSEER.length,tafseerIndex+1)})},onStopped:()=>setPlaying(false),onError:()=>{setPlaying(false);Alert.alert('Audio unavailable','Please try the reflection again.') }});
- };
+ const playTafseer=()=>{if(playing){Speech.stop();setPlaying(false);return}setPlaying(true);Speech.speak(tafseer.text,{language:'en',rate:.92,onDone:()=>setPlaying(false),onStopped:()=>setPlaying(false),onError:()=>setPlaying(false)})};
  useEffect(()=>()=>{Speech.stop()},[]);
- return<View style={{paddingTop:7,marginHorizontal:2}}>
-  <T serif style={{fontStyle:'italic',color:P.clay,fontSize:15,marginBottom:1}}>A little each day</T>
-  <H1 style={{fontSize:28,lineHeight:34,marginTop:0}}>The Magnificent Quran</H1>
-  <Card style={{padding:14,marginTop:17,borderRadius:21}}>
-   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-    <Pressable accessibilityRole="button" accessibilityLabel={bookmarked?'Remove verse bookmark':'Bookmark this verse'} onPress={toggleBookmark} style={{width:42,height:42,borderRadius:21,borderWidth:1,borderColor:P.line,alignItems:'center',justifyContent:'center'}}>
-     <Ic n={bookmarked?'bookmark':'bookmark-outline'} s={17} c={P.clay}/>
-    </Pressable>
-    <View style={{flex:1}}><T serif style={{fontSize:17}}>Al-Fātiḥah</T><M style={{fontSize:11}}>Verse {verseIndex+1} of {FATIHA.length}</M></View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Continue to next verse" accessibilityState={{disabled:verseIndex===FATIHA.length-1}} disabled={verseIndex===FATIHA.length-1} onPress={()=>changeVerse(1)} style={{width:42,height:42,borderRadius:21,backgroundColor:P.clay,alignItems:'center',justifyContent:'center',opacity:verseIndex===FATIHA.length-1?0.55:1}}>
-     <Ic n="arrow-forward" s={18} c="#fff"/>
-    </Pressable>
-   </View>
-   <View style={{flexDirection:'row',gap:5,marginTop:15}}>{FATIHA.map((_,index)=><Pressable key={index} accessibilityRole="button" accessibilityLabel={`Go to verse ${index+1}`} onPress={()=>up({quranVerse:index})} style={{height:4,flex:1,borderRadius:4,backgroundColor:index<=verseIndex?P.clay:P.line}}/>)}</View>
-  </Card>
+ const read=s.storiesRead||[],friday=new Date().getDay()===5;
+ const featured=friday?STORIES.find(x=>x.id==='cave'):STORIES.find(x=>!read.includes(x.id))||STORIES[0];
+ const green='#3D5A3A';
+ return<View style={{marginHorizontal:2}}>
+  <T serif style={{fontSize:32,lineHeight:38}}>The Quran</T>
+  <M style={{fontSize:15,marginTop:2}}>A little each day, at your own pace.</M>
 
-  <Label style={{marginTop:27,marginBottom:9}}>Read</Label>
-  <Card style={{padding:0,marginTop:0,borderRadius:21,overflow:'hidden'}}>
-   <View style={{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:14,paddingVertical:13}}>
-    <Pressable accessibilityRole="button" accessibilityState={{expanded:readOpen}} onPress={()=>setReadOpen(value=>!value)} style={{flex:1}}>
-     <T serif style={{fontSize:16}}>Al-Fātiḥah</T><M style={{fontSize:10,marginTop:2}}>7 verses</M>
-    </Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel={readOpen?'Collapse Al-Fātiḥah':'Expand Al-Fātiḥah'} onPress={()=>setReadOpen(value=>!value)} hitSlop={8}><Ic n={readOpen?'chevron-up':'chevron-down'} s={15} c={P.mut}/></Pressable>
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:22,marginBottom:12}}>
+   <T style={{fontSize:18,fontWeight:'700'}}>Stories from the Quran</T><M style={{fontSize:13}}>{read.length}/{STORIES.length} read</M>
+  </View>
+  <StoryRings onOpen={setStory}/>
+
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:28,marginBottom:12}}>
+   <T style={{fontSize:18,fontWeight:'700'}}>Continue reading</T>
+   <Pressable accessibilityRole="button" accessibilityLabel={bookmarked?'Remove verse bookmark':'Bookmark this verse'} onPress={toggleBookmark} style={{flexDirection:'row',alignItems:'center',gap:5,minHeight:44}}><Ic n={bookmarked?'bookmark':'bookmark-outline'} s={18} c={green}/><T style={{fontSize:14,fontWeight:'600',color:green}}>{bookmarked?'Saved':'Save'}</T></Pressable>
+  </View>
+  <View style={{borderRadius:26,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
+   <View style={{backgroundColor:green,paddingHorizontal:18,paddingVertical:14,flexDirection:'row',alignItems:'center',gap:12}}>
+    <Star8 size={26} color="#ffffff" opacity={.9}/>
+    <View style={{flex:1}}><T serif style={{color:'#fff',fontSize:20}}>Al-Fātiḥah</T><T style={{color:'#FFFFFFCC',fontSize:13}}>The Opening · verse {verseIndex+1} of {FATIHA.length}</T></View>
+    <T style={{fontFamily:ARABIC_FONT,color:'#fff',fontSize:22}}>الفاتحة</T>
    </View>
-   {readOpen&&<View style={{borderTopWidth:1,borderColor:P.line,paddingHorizontal:16,paddingTop:19,paddingBottom:15,alignItems:'center'}}>
-    <Label style={{color:P.clay,letterSpacing:1.6}}>Verse {verseIndex+1}</Label>
-    <T style={{fontFamily:Platform.select({ios:'Geeza Pro',android:'serif',web:'serif',default:'serif'}),fontSize:verse.ar.length>55?24:31,lineHeight:verse.ar.length>55?44:52,textAlign:'center',writingDirection:'rtl',marginTop:7}}>{verse.ar}</T>
+   <View style={{flexDirection:'row',gap:4,paddingHorizontal:18,paddingTop:14}}>{FATIHA.map((_,index)=><Pressable key={index} accessibilityRole="button" accessibilityLabel={`Go to verse ${index+1}`} onPress={()=>up({quranVerse:index})} hitSlop={8} style={{flex:1,height:6,borderRadius:3,backgroundColor:index<=verseIndex?green:P.line}}/>)}</View>
+   <View style={{paddingHorizontal:20,paddingTop:22,paddingBottom:18,alignItems:'center'}}>
+    <T style={{fontFamily:ARABIC_FONT,fontSize:verse.ar.length>55?27:34,lineHeight:verse.ar.length>55?50:60,textAlign:'center',writingDirection:'rtl'}}>{verse.ar}</T>
     {meaningVisible&&<>
-     <T style={{fontFamily:SERIF,fontStyle:'italic',fontSize:12,textAlign:'center',marginTop:0,color:P.mut}}>{verse.tr}</T>
-     <T style={{fontFamily:SERIF,fontSize:14,lineHeight:21,textAlign:'center',marginTop:7,paddingHorizontal:5}}>{verse.en}</T>
+     <T serif style={{fontStyle:'italic',fontSize:16,textAlign:'center',marginTop:8,color:green}}>{verse.tr}</T>
+     <T serif style={{fontSize:18,lineHeight:27,textAlign:'center',marginTop:8}}>{verse.en}</T>
     </>}
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,marginTop:17,marginBottom:14}}>{FATIHA.map((_,index)=><Pressable key={index} accessibilityRole="button" accessibilityLabel={`Select verse ${index+1}`} onPress={()=>up({quranVerse:index})} hitSlop={5} style={{paddingVertical:5,paddingHorizontal:1}}><View style={{height:6,width:index===verseIndex?17:6,borderRadius:4,backgroundColor:index===verseIndex?P.clay:P.line}}/></Pressable>)}</View>
-    <View style={{width:'100%',flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
-     <Pressable accessibilityRole="button" onPress={()=>setMeaningVisible(value=>!value)} style={{backgroundColor:P.soft,borderRadius:99,paddingVertical:8,paddingHorizontal:12}}><T style={{fontSize:10,color:P.ink}}>{meaningVisible?'Hide meaning':'Show meaning'}</T></Pressable>
-     <View style={{flexDirection:'row',alignItems:'center',gap:7}}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Previous verse" accessibilityState={{disabled:verseIndex===0}} disabled={verseIndex===0} onPress={()=>changeVerse(-1)} style={{width:34,height:34,borderRadius:17,borderWidth:1,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:verseIndex===0 ? 0.45 : 1}}><Ic n="arrow-back" s={15} c={P.ink}/></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Listen to verse in Arabic" onPress={playVerse} style={{width:34,height:34,borderRadius:17,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n="play" s={13} c={P.ink}/></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Next verse" accessibilityState={{disabled:verseIndex===FATIHA.length-1}} disabled={verseIndex===FATIHA.length-1} onPress={()=>changeVerse(1)} style={{width:34,height:34,borderRadius:17,borderWidth:1,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:verseIndex===FATIHA.length-1 ? 0.45 : 1}}><Ic n="arrow-forward" s={15} c={P.ink}/></Pressable>
-     </View>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:14,marginTop:22}}>
+     <Pressable accessibilityRole="button" accessibilityLabel="Previous verse" disabled={verseIndex===0} onPress={()=>changeVerse(-1)} style={{width:48,height:48,borderRadius:24,borderWidth:2,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:verseIndex===0?.4:1}}><Ic n="arrow-back" s={20}/></Pressable>
+     <Chunky label="Listen to this verse" onPress={playVerse} color={green} edge="#283C26" radius={32} style={{width:64,height:64}}><Ic n="play" s={26} c="#fff"/></Chunky>
+     <Pressable accessibilityRole="button" accessibilityLabel="Next verse" disabled={verseIndex===FATIHA.length-1} onPress={()=>changeVerse(1)} style={{width:48,height:48,borderRadius:24,borderWidth:2,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:verseIndex===FATIHA.length-1?.4:1}}><Ic n="arrow-forward" s={20}/></Pressable>
     </View>
-   </View>}
-  </Card>
-
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:27,marginBottom:9}}>
-   <Label>Reflect</Label>
+    <Pressable accessibilityRole="button" onPress={()=>setMeaningVisible(v=>!v)} style={{marginTop:12,minHeight:40,justifyContent:'center'}}><T style={{fontSize:14,color:P.mut,fontWeight:'600'}}>{meaningVisible?'Hide meaning':'Show meaning'}</T></Pressable>
+   </View>
+   <Pressable accessibilityRole="button" accessibilityState={{expanded:reflectOpen}} onPress={()=>setReflectOpen(v=>!v)} style={{borderTopWidth:1,borderColor:P.line,backgroundColor:P.soft,paddingHorizontal:18,paddingVertical:14}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+     <Ic n="leaf-outline" s={18} c={green}/>
+     <View style={{flex:1}}><T style={{fontSize:13,fontWeight:'700',color:green}}>Reflection on this verse</T><T serif style={{fontSize:17,marginTop:1}}>{tafseer.title}</T></View>
+     <Ic n={reflectOpen?'chevron-up':'chevron-down'} s={18} c={P.mut}/>
+    </View>
+    {reflectOpen&&<>
+     <T style={{fontSize:16,lineHeight:24,marginTop:10}}>{tafseer.text}</T>
+     <Pressable accessibilityRole="button" accessibilityLabel={playing?'Stop reflection':'Listen to reflection'} onPress={playTafseer} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:44,paddingHorizontal:14,borderRadius:99,backgroundColor:P.card}}><Ic n={playing?'pause':'volume-high-outline'} s={17} c={green}/><T style={{fontSize:14,fontWeight:'700',color:green}}>{playing?'Stop':'Listen'}</T></Pressable>
+    </>}
+   </Pressable>
   </View>
-  <View style={{height:222,borderRadius:21,overflow:'hidden',backgroundColor:P.soft}}>
-   <Image source={require('./assets/quran-ayah-reflection-bg-mobile.jpg')} accessibilityLabel="Sunlit mountain valley at dawn" style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
-   <View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(7,14,24,.24)'}}/>
-   <View style={{flex:1,padding:14,justifyContent:'space-between'}}>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-     <View style={{backgroundColor:'rgba(16,24,32,.82)',borderRadius:99,paddingHorizontal:10,paddingVertical:6}}><Label style={{color:'#fff',letterSpacing:1}}>Ayah of the day</Label></View>
-     <Pressable accessibilityRole="button" accessibilityLabel={s.quranAyahSaved?'Unsave ayah':'Save ayah'} onPress={()=>up({quranAyahSaved:!s.quranAyahSaved})} style={{width:32,height:32,borderRadius:16,backgroundColor:'rgba(16,24,32,.82)',alignItems:'center',justifyContent:'center'}}><Ic n={s.quranAyahSaved?'heart':'heart-outline'} s={15} c="#fff"/></Pressable>
-    </View>
-    <View>
-     <T style={{fontFamily:Platform.select({ios:'Geeza Pro',android:'serif',web:'serif',default:'serif'}),fontSize:25,lineHeight:39,textAlign:'right',writingDirection:'rtl',color:'#fff',textShadowColor:'rgba(0,0,0,.6)',textShadowRadius:5,textShadowOffset:{width:0,height:1}}}>فَإِنَّ مَعَ الْعُسْرِ يُسْرًا</T>
-     <T serif style={{fontStyle:'italic',color:'#fff',fontSize:13,marginTop:2,textShadowColor:'rgba(0,0,0,.6)',textShadowRadius:4,textShadowOffset:{width:0,height:1}}}>“With hardship comes ease.”</T>
-     <Label style={{color:'#fff',textAlign:'right',marginTop:7,textShadowColor:'rgba(0,0,0,.6)',textShadowRadius:4,textShadowOffset:{width:0,height:1}}}>Ash-Sharḥ 94:5</Label>
-    </View>
+
+  <View style={{marginTop:28}}><StoryPoster story={featured} onOpen={setStory}/></View>
+  <M style={{fontSize:13,lineHeight:19,textAlign:'center',marginTop:14,marginBottom:8,paddingHorizontal:8}}>Reflections are a gentle introduction. For deeper tafseer, learn with a trusted teacher.</M>
+  <StoryViewer story={story} close={()=>setStory(null)}/>
+ </View>
+}
+
+/* ---------- Duas ---------- */
+function DuaCard({d,big}){
+ const{P,s,up}=useContext(Ctx),saved=(s.savedDuas||[]).includes(d.id),color=d.cat==='Heart'?'#7A3E57':'#8A5A1C';
+ return<View style={{borderRadius:24,backgroundColor:P.card,borderWidth:2,borderBottomWidth:5,borderColor:P.line,padding:18,marginTop:12}}>
+  <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+   <View style={{width:40,height:40,borderRadius:14,backgroundColor:tint(color,.12),alignItems:'center',justifyContent:'center'}}><Ic n={d.icon} s={20} c={color}/></View>
+   <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'700'}}>{d.title}</T><M style={{fontSize:12}}>{d.src}</M></View>
+   <Pressable accessibilityRole="button" accessibilityLabel={`Listen to ${d.title}`} onPress={()=>{Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:P.soft}}><Ic n="volume-high-outline" s={19} c={color}/></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={saved?`Remove ${d.title} from saved`:`Save ${d.title}`} onPress={()=>up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})} style={{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:saved?tint('#B5482F',.12):P.soft}}><Ic n={saved?'heart':'heart-outline'} s={19} c={saved?'#B5482F':P.mut}/></Pressable>
+  </View>
+  <T style={{fontFamily:ARABIC_FONT,fontSize:big?30:26,lineHeight:big?54:46,textAlign:'right',writingDirection:'rtl',marginTop:16}}>{d.ar}</T>
+  <T serif style={{fontStyle:'italic',fontSize:15,lineHeight:22,color:color,marginTop:8}}>{d.tr}</T>
+  <T style={{fontSize:16,lineHeight:24,marginTop:6}}>{d.en}</T>
+  {d.note&&<M style={{fontSize:13,lineHeight:19,marginTop:8}}>{d.note}</M>}
+ </View>
+}
+
+function Duas(){
+ const{P,s,now}=useContext(Ctx),[cat,setCat]=useState('All'),moment=duaForNow(new Date(now));
+ const saved=s.savedDuas||[],list=DUAS.filter(d=>cat==='All'||(cat==='Saved'?saved.includes(d.id):d.cat===cat));
+ const h=new Date(now).getHours(),greeting=h<12?'This morning':h<18?'This afternoon':'This evening';
+ return<View style={{marginHorizontal:2}}>
+  <T serif style={{fontSize:32,lineHeight:38}}>Duas</T>
+  <M style={{fontSize:15,marginTop:2}}>Short words for every moment of the day.</M>
+  <View style={{marginTop:20,borderRadius:26,overflow:'hidden',backgroundColor:'#5B3F1D'}}>
+   <View pointerEvents="none" style={{position:'absolute',left:-40,bottom:-40}}><Star8 size={150} color="#fff" opacity={.07}/></View>
+   <View style={{padding:20}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n="time-outline" s={15} c="#F2C98A"/><T style={{color:'#F2C98A',fontSize:13,fontWeight:'700'}}>{greeting} · {moment.title}</T></View>
+    <T style={{fontFamily:ARABIC_FONT,color:'#fff',fontSize:30,lineHeight:54,textAlign:'right',writingDirection:'rtl',marginTop:12}}>{moment.ar}</T>
+    <T serif style={{color:'#F2C98A',fontStyle:'italic',fontSize:15,lineHeight:22,marginTop:6}}>{moment.tr}</T>
+    <T style={{color:'#fff',fontSize:17,lineHeight:25,marginTop:6}}>{moment.en}</T>
+    <Pressable accessibilityRole="button" accessibilityLabel="Listen" onPress={()=>{Speech.stop();Speech.speak(moment.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:16,minHeight:44,paddingHorizontal:16,borderRadius:99,backgroundColor:'#fff'}}><Ic n="play" s={16} c="#5B3F1D"/><T style={{fontWeight:'700',fontSize:14,color:'#5B3F1D'}}>Listen</T></Pressable>
    </View>
   </View>
-
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:27,marginBottom:9}}>
-   <Label>Stories</Label>
-   <Pressable accessibilityRole="button" onPress={()=>setStoriesExpanded(value=>!value)}><M style={{fontSize:10,color:P.clay}}>{storiesExpanded?'Show less':'See all'}</M></Pressable>
-  </View>
-  <QuranStoryCard story={QURAN_STORIES[0]} variant="featured" onPress={()=>setStory(QURAN_STORIES[0])}/>
-  <View style={{flexDirection:'row',gap:10,marginTop:10}}>
-   <View style={{flex:1}}><QuranStoryCard story={QURAN_STORIES[1]} variant="tile" onPress={()=>setStory(QURAN_STORIES[1])}/></View>
-   <View style={{flex:1}}><QuranStoryCard story={QURAN_STORIES[2]} variant="tile" onPress={()=>setStory(QURAN_STORIES[2])}/></View>
-  </View>
-  <View style={{marginTop:10}}><QuranStoryCard story={QURAN_STORIES[3]} variant="wide" onPress={()=>setStory(QURAN_STORIES[3])}/></View>
-  {storiesExpanded&&<Card style={{paddingVertical:2,paddingHorizontal:13,borderRadius:17}}>
-   {QURAN_STORIES.map((item,index)=><Pressable key={item.id} accessibilityRole="button" onPress={()=>setStory(item)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:11,borderTopWidth:index?1:0,borderColor:P.line}}>
-    <View style={{width:30,height:30,borderRadius:10,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n="book-outline" s={15} c={P.clay}/></View>
-    <View style={{flex:1}}><T style={{fontSize:12,fontWeight:'500'}}>{item.title}</T><M style={{fontSize:10,marginTop:2}}>{item.reference}</M></View>
-    <Ic n="chevron-forward" s={14} c={P.mut}/>
-   </Pressable>)}
-  </Card>}
-
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:27,marginBottom:9}}>
-   <Label>Tafseer</Label><M style={{fontSize:10}}>{tafseerProgress} of {QURAN_TAFSEER.length}</M>
-  </View>
-  <Card style={{padding:16,marginTop:0,borderRadius:20,backgroundColor:P.clay,borderColor:P.clay}}>
-   <Label style={{color:'#F4D6B0',letterSpacing:1.3}}>{tafseerDone?'Revisit':'Up next'} · Verse {tafseerIndex+1}</Label>
-   <T serif style={{fontSize:20,lineHeight:25,color:'#fff',marginTop:7}}>{tafseer.title}</T>
-   <M style={{fontSize:11,lineHeight:17,color:'#F7E9E0',marginTop:4}}>{tafseer.text}</M>
-   <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:13}}>
-    <Pressable accessibilityRole="button" accessibilityLabel={playing?'Stop reflection':'Play reflection'} onPress={playTafseer} style={{width:36,height:36,borderRadius:18,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><Ic n={playing?'pause':'play'} s={15} c={P.clay}/></Pressable>
-    <View style={{flex:1,height:3,borderRadius:3,backgroundColor:'#ffffff4D',overflow:'hidden'}}><View style={{height:3,width:`${tafseerDone?100:tafseerProgress/QURAN_TAFSEER.length*100}%`,backgroundColor:'#fff'}}/></View>
-    <M style={{fontSize:10,color:'#fff'}}>1 min</M>
-   </View>
-  </Card>
-  <M style={{fontSize:10,lineHeight:15,textAlign:'center',marginTop:10,marginBottom:8,paddingHorizontal:8}}>A gentle introduction to the meaning. For deeper tafseer, learn with a trusted teacher.</M>
-  <Sheet open={!!story} onClose={()=>setStory(null)}>
-   {story&&<>
-    <Image source={story.image} accessibilityLabel={`${story.title} story illustration`} resizeMode="cover" style={{width:'100%',height:150,borderRadius:18,backgroundColor:P.soft}}/>
-    <Label style={{color:P.clay}}>{story.reference}</Label>
-    <T serif style={{fontSize:23,lineHeight:28}}>{story.title}</T>
-    <M style={{fontSize:13,lineHeight:20}}>{story.description}</M>
-    <Btn label="Close story" onPress={()=>setStory(null)}/>
-   </>}
-  </Sheet>
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:22,paddingBottom:4}}>
+   {[['All','apps-outline'],['Daily','sunny-outline'],['Heart','heart-outline'],['Saved','bookmark-outline']].map(([c,ic])=>{const on=cat===c;return<Pressable key={c} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>setCat(c)} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:42,paddingHorizontal:16,borderRadius:99,borderWidth:2,borderColor:on?P.clay:P.line,backgroundColor:on?P.clay:P.card}}><Ic n={ic} s={15} c={on?'#fff':P.mut}/><T style={{fontSize:14,fontWeight:'600',color:on?'#fff':P.ink}}>{c}{c==='Saved'&&saved.length?` · ${saved.length}`:''}</T></Pressable>})}
+  </ScrollView>
+  {list.length?list.map(d=><DuaCard key={d.id} d={d}/>):<View style={{alignItems:'center',paddingVertical:30}}><Ic n="heart-outline" s={28} c={P.mut}/><M style={{fontSize:15,marginTop:8,textAlign:'center'}}>Tap the heart on any dua to keep it here.</M></View>}
+  <M style={{fontSize:13,lineHeight:19,textAlign:'center',marginTop:16,marginBottom:8,paddingHorizontal:8}}>You can make duʿāʾ in any language. These are the words the Prophet ﷺ taught, if you’d like to learn them.</M>
  </View>
 }
 
