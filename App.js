@@ -15,6 +15,7 @@ import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
 import {COURSE} from './lib/learning';
 import {STORIES,DUAS,ayahOfDay,duaForNow} from './lib/content';
+import {VIDEO_SHELVES,ytThumb,ytWatch,ytEmbed} from './lib/videos';
 import {getCommunityQuestion,listCommunityQuestions,QUESTION_CATEGORIES,submitCommunityQuestion,supabaseConfigured} from './lib/communityQuestions';
 
 if(Platform.OS==='web'&&typeof document!=='undefined'){const st=document.createElement('style');st.textContent='*{-webkit-tap-highlight-color:transparent}html,body{overscroll-behavior:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}';document.head.appendChild(st)}
@@ -441,19 +442,123 @@ function Star8({size=24,color,opacity=1}){
 
 function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
- const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['duas','Duas','hand-left-outline'],['questions','Ask','chatbubbles-outline']];
+ const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['duas','Duas','hand-left-outline'],['watch','Watch','play-circle-outline'],['questions','Ask','chatbubbles-outline']];
  return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.seg,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS]}>
   {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
-   <T style={{fontSize:14,fontWeight:on?'600':'500',color:on?P.ink:P.mut}}>{label}</T>
+   <T numberOfLines={1} style={{fontSize:14,fontWeight:on?'600':'500',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
  </View>
+}
+
+/* ---------- Go deeper: tafsir and fiqh video playlists ---------- */
+const plWatched=(pl,s)=>pl.videos.filter(v=>(s.watched||{})[v.id]).length;
+const plMins=pl=>pl.videos.reduce((n,v)=>n+(v.min||0),0);
+
+function PlaylistCard({pl,shelf,onOpen}){
+ const{P,s}=useContext(Ctx),w=plWatched(pl,s),n=pl.videos.length,first=pl.videos[0];
+ return<Pressable accessibilityRole="button" accessibilityLabel={`${pl.title}, ${pl.teacher}, ${n} videos${w?`, ${w} watched`:''}`} onPress={()=>{haptic.tap();onOpen(pl)}} style={[{width:236,borderRadius:22,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+  <View style={{height:132,backgroundColor:shelf.color}}>
+   {first&&<Image source={{uri:ytThumb(first.id)}} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>}
+   <View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,.18)'}}/>
+   <View style={{position:'absolute',right:10,bottom:10,flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:9,height:26,borderRadius:99,backgroundColor:'rgba(0,0,0,.62)'}}><Ionicons name="play" size={12} color="#fff"/><T raw style={{color:'#fff',fontSize:12,fontWeight:'700'}}>{n} videos</T></View>
+   <View style={{position:'absolute',left:10,top:10,paddingHorizontal:9,height:24,borderRadius:99,justifyContent:'center',backgroundColor:'rgba(255,255,255,.92)'}}><T raw style={{fontSize:11,fontWeight:'700',letterSpacing:.4,color:shelf.color}}>{(pl.level||'Intermediate').toUpperCase()}</T></View>
+  </View>
+  <View style={{padding:14}}>
+   <T serif numberOfLines={2} style={{fontSize:17,lineHeight:22}}>{rich(pl.title)}</T>
+   <M numberOfLines={1} style={{fontSize:13,marginTop:3}}>{pl.teacher}</M>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>
+    <View style={{flex:1,height:4,borderRadius:2,backgroundColor:P.line,overflow:'hidden'}}><View style={{height:4,width:`${n?w/n*100:0}%`,backgroundColor:P.clay}}/></View>
+    <T raw style={{fontSize:12,color:P.mut}}>{w?`${w}/${n}`:`${Math.max(1,Math.round(plMins(pl)/60*10)/10)} h`}</T>
+   </View>
+  </View>
+ </Pressable>
+}
+
+function Watch(){
+ const{P,s}=useContext(Ctx),[open,setOpen]=useState(null);
+ const doneCount=FLAT.filter(l=>lessonDone(l,s)).length;
+ return<View style={{marginHorizontal:2}}>
+  <T serif style={{fontSize:32,lineHeight:38}}>Go deeper</T>
+  <M style={{fontSize:15,lineHeight:21,marginTop:4}}>Tafsir and fiqh from trusted teachers, for when you’re ready for more.</M>
+  {doneCount<8&&<View style={[{flexDirection:'row',gap:12,alignItems:'center',marginTop:18,padding:14,borderRadius:18,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+   <Ic n="compass-outline" s={20} c={P.clay}/><T style={{flex:1,fontSize:14,lineHeight:20}}>These go beyond the basics. If you’re new, the Path is the best place to start.</T>
+  </View>}
+  {VIDEO_SHELVES.map(sh=><View key={sh.id} style={{marginTop:28}}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:10,marginBottom:12}}>
+    <View style={{width:34,height:34,borderRadius:11,backgroundColor:sh.color,alignItems:'center',justifyContent:'center'}}><Ionicons name={sh.icon} size={18} color="#fff"/></View>
+    <View style={{flex:1}}><T style={{fontSize:19,fontWeight:'700'}}>{sh.title}</T><M style={{fontSize:13}}>{sh.sub}</M></View>
+   </View>
+   {sh.playlists.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingRight:8}} style={{marginHorizontal:-2}}>
+    {sh.playlists.map(pl=><PlaylistCard key={pl.id} pl={pl} shelf={sh} onOpen={p=>setOpen({pl:p,shelf:sh})}/>)}
+   </ScrollView>
+   :<View style={{borderRadius:20,borderWidth:1.5,borderStyle:'dashed',borderColor:P.line,padding:18,alignItems:'center',backgroundColor:P.soft}}>
+    <Ic n="play-circle-outline" s={26} c={P.mut}/><T style={{fontSize:15,fontWeight:'600',marginTop:6}}>Playlists coming soon</T><M style={{fontSize:13,textAlign:'center',marginTop:2}}>We’re choosing {sh.title.toLowerCase()} series from teachers we trust.</M>
+   </View>}
+  </View>)}
+  <M style={{fontSize:13,lineHeight:19,textAlign:'center',marginTop:26,paddingHorizontal:12}}>Where scholars differ, follow what your local teacher advises.</M>
+  <PlaylistView open={open} close={()=>setOpen(null)}/>
+ </View>
+}
+
+/* The player: on the web the video plays inline; on phones it opens in YouTube. */
+function VideoFrame({id}){
+ if(Platform.OS==='web')return React.createElement('iframe',{key:id,src:ytEmbed(id),title:'Video player',allow:'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen',allowFullScreen:true,style:{border:0,width:'100%',height:'100%',display:'block'}});
+ return<Pressable accessibilityRole="button" accessibilityLabel="Play in YouTube" onPress={()=>Linking.openURL(ytWatch(id))} style={{flex:1}}>
+  <Image source={{uri:ytThumb(id)}} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>
+  <View style={{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(0,0,0,.25)'}}><View style={{width:64,height:64,borderRadius:32,backgroundColor:'rgba(0,0,0,.6)',alignItems:'center',justifyContent:'center'}}><Ionicons name="play" size={30} color="#fff"/></View></View>
+ </Pressable>
+}
+
+function PlaylistView({open,close}){
+ const{P,s,up}=useContext(Ctx),ins=useSafeAreaInsets(),reduced=useReducedMotion();
+ const pl=open&&open.pl,sh=open&&open.shelf;
+ const[cur,setCur]=useState(0);
+ useEffect(()=>{if(pl){const i=pl.videos.findIndex(v=>!(s.watched||{})[v.id]);setCur(i<0?0:i)}},[pl&&pl.id]);
+ if(!pl)return null;
+ const watched=s.watched||{},v=pl.videos[cur],w=plWatched(pl,s),n=pl.videos.length,dark=!!P.isDark;
+ const mark=(id,on=true)=>up(o=>({watched:{...(o.watched||{}),[id]:on||undefined}}));
+ const play=i=>{haptic.tap();setCur(i)};
+ return<Modal visible animationType="slide" onRequestClose={close}>
+  <GlassCtx.Provider value={dark}>
+  <View style={{flex:1,backgroundColor:P.shade}}>
+   <StatusBar barStyle={dark?'light-content':'dark-content'}/>
+   <View style={{paddingTop:ins.top+8,paddingHorizontal:14,paddingBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close playlist" onPress={close} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="chevron-down" s={22} c={P.ink}/></Pressable>
+    <View style={{flex:1}}><T raw numberOfLines={1} style={{fontSize:12,fontWeight:'700',letterSpacing:1,color:P.clay}}>{sh.title.toUpperCase()} · {(pl.level||'Intermediate').toUpperCase()}</T><T numberOfLines={1} style={{fontSize:15,fontWeight:'600'}}>{rich(pl.title)}</T></View>
+   </View>
+   <View style={{width:'100%',aspectRatio:16/9,backgroundColor:'#000'}}>{v&&<VideoFrame id={v.id}/>}</View>
+   <ScrollView contentContainerStyle={{padding:18,paddingBottom:40+ins.bottom}} showsVerticalScrollIndicator={false}>
+    <A.View key={cur} style={enter(reduced,240,8)}>
+     <T raw style={{fontSize:13,color:P.mut}}>Episode {cur+1} of {n}{v&&v.min?` · ${v.min} min`:''}</T>
+     <T serif style={{fontSize:24,lineHeight:30,marginTop:4}}>{v?rich(v.title):''}</T>
+     <View style={{flexDirection:'row',gap:10,marginTop:14}}>
+      <Pressable accessibilityRole="button" onPress={()=>{haptic.select();mark(v.id,!watched[v.id])}} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:14,minHeight:42,borderRadius:99,borderWidth:1,borderColor:watched[v.id]?OK_GREEN:P.line,backgroundColor:watched[v.id]?tint(OK_GREEN,.14):P.card}}>
+       <Ic n={watched[v.id]?'checkmark-circle':'ellipse-outline'} s={18} c={watched[v.id]?(dark?'#8FD18A':OK_GREEN):P.mut}/><T style={{fontSize:14,fontWeight:'600'}}>{watched[v.id]?'Watched':'Mark as watched'}</T>
+      </Pressable>
+      {cur<n-1&&<Pressable accessibilityRole="button" onPress={()=>{mark(v.id);play(cur+1)}} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:14,minHeight:42,borderRadius:99,backgroundColor:P.clay}}><T style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Next</T><Ionicons name="play-skip-forward" size={15} color="#fff"/></Pressable>}
+     </View>
+    </A.View>
+    {pl.about?<T style={{fontSize:15,lineHeight:22,marginTop:18}}>{rich(pl.about)}</T>:null}
+    <M style={{fontSize:13,marginTop:6}}>{pl.teacher}{pl.youtube?' · ':''}{pl.youtube?<T raw onPress={()=>Linking.openURL(`https://www.youtube.com/playlist?list=${pl.youtube}`)} style={{fontSize:13,color:P.clay,fontWeight:'600'}}>Open in YouTube</T>:null}</M>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:24,marginBottom:8}}><T style={{fontSize:18,fontWeight:'700'}}>Episodes</T><M style={{fontSize:13}}>{w} of {n} watched</M></View>
+    <View style={[{borderRadius:20,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+     {pl.videos.map((x,i)=>{const on=i===cur,seen=!!watched[x.id];return<Pressable key={x.id} noScale accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`Episode ${i+1}: ${x.title}${seen?', watched':''}`} onPress={()=>play(i)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderTopWidth:i?1:0,borderColor:P.line,backgroundColor:on?tint(sh.color,dark?.3:.1):'transparent'}}>
+      <View style={{width:96,aspectRatio:16/9,borderRadius:10,overflow:'hidden',backgroundColor:sh.color}}><Image source={{uri:ytThumb(x.id)}} accessible={false} style={{width:'100%',height:'100%'}}/>{on&&<View style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,.45)',alignItems:'center',justifyContent:'center'}}><Ionicons name="volume-medium" size={18} color="#fff"/></View>}</View>
+      <View style={{flex:1}}><T numberOfLines={2} style={{fontSize:15,lineHeight:20,fontWeight:on?'700':'500'}}>{i+1}. {rich(x.title)}</T><M style={{fontSize:12,marginTop:2}}>{x.min?`${x.min} min`:''}</M></View>
+      {seen&&<Ic n="checkmark-circle" s={20} c={dark?'#8FD18A':OK_GREEN}/>}
+     </Pressable>})}
+    </View>
+   </ScrollView>
+  </View>
+  </GlassCtx.Provider>
+ </Modal>
 }
 
 function Learn(){
  const{learnView}=useContext(Ctx);
  return<View style={{paddingTop:4}}>
   <LearnSegments/>
-  {learnView==='quran'?<Quran/>:learnView==='duas'?<Duas/>:learnView==='questions'?<Questions embedded/>:<LearnPath/>}
+  {learnView==='quran'?<Quran/>:learnView==='duas'?<Duas/>:learnView==='watch'?<Watch/>:learnView==='questions'?<Questions embedded/>:<LearnPath/>}
  </View>
 }
 
