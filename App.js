@@ -29,7 +29,7 @@ const DARK={bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322
 const THEMES={
  home:{dark:{shade:'#0E2226',accent:'#D9744E'},light:{shade:'#EDF2F0',ink:'#12282B',accent:'#A8492B'}},
  prayer:{dark:{shade:'#211A2E',accent:'#D46F78'},light:{shade:'#F4EEF1',ink:'#2A2133',accent:'#A3424F'}},
- learn:{dark:{shade:'#13212A',accent:'#C98A2E'},light:{shade:'#EDF1F4',ink:'#16232B',accent:'#94591A'}},
+ learn:{dark:{shade:'#121C21',accent:'#D0963A'},light:{shade:'#F3F0E8',ink:'#18231F',accent:'#8A5716'}},
  community:{dark:{shade:'#122019',accent:'#CF6A45'},light:{shade:'#EDF1EC',ink:'#17241C',accent:'#9C4428'}},
 };
 const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));return`rgba(${n[0]},${n[1]},${n[2]},${a})`};
@@ -237,6 +237,7 @@ export default function Root(){const[fontsReady]=useFonts({Lora_400Regular,Lora_
 function App(){
  const sys=useColorScheme(),ins=useSafeAreaInsets(),sy=useSharedValue(0),onScroll=useAnimatedScrollHandler(e=>{sy.value=e.contentOffset.y});
  const[s,set]=useState(null),[tab,setTab]=useState('home'),[now,setNow]=useState(Date.now()),[guide,setGuide]=useState(null),[sheet,setSheet]=useState(null),[questionForm,setQuestionForm]=useState(false),[learnView,setLearnView]=useState('path'),[celebrate,setCelebrate]=useState(null),[lessonId,setLessonId]=useState(null);
+ useEffect(()=>{sy.value=0},[tab,learnView]);
  const mode=s&&s.theme&&s.theme!=='system'?s.theme:(sys==='dark'?'dark':'light'),dark=mode==='dark',P=makeP(tab,mode),navMuted=P.mut;
  useEffect(()=>{AsyncStorage.getItem('st').then(v=>{const n={...DEF,...(v?JSON.parse(v):{})};set(n);AsyncStorage.setItem('st',JSON.stringify(n));if(!n.name)setSheet('name')})},[]);
  const up=useCallback(p=>set(o=>{const n={...o,...(typeof p==='function'?p(o):p)};AsyncStorage.setItem('st',JSON.stringify(n));return n}),[]);
