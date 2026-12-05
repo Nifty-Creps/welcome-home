@@ -1577,94 +1577,100 @@ function GuideIllustration({index}){
  </View>
 }
 
-/* ---------- Wudhu: one continuous article ----------
-   Reads top to bottom like a magazine piece: a photo hero, an intro, each wash as a numbered
-   section with its photo, then the dua after wudhu and what breaks it. Text never sits on a photo. */
+/* ---------- Wudhu: one continuous editorial article ----------
+   Magazine-style: full-bleed photos, big serif numerals, one line per step, lots of air.
+   Text never sits on a photo. */
 const WUDHU_COLORS={
- light:{bg:'#F7F3EC',card:'#FFFFFF',ink:'#2A211C',body:'#3D332D',mut:'#7A6E66',line:'#E6DDD0',accent:'#6F2E22',tint:'#F1E6DC',button:'#2A211C',buttonText:'#FFFFFF'},
- dark:{bg:'#17130F',card:'#221C17',ink:'#F3EDE6',body:'#DED5CC',mut:'#A69A90',line:'#352C25',accent:'#E0A48E',tint:'#2B211B',button:'#F3EDE6',buttonText:'#17130F'}
+ light:{bg:'#F7F3EC',ink:'#2A211C',mut:'#8A7E75',line:'#E3D9CC',accent:'#6F2E22',tint:'#EFE6DA',button:'#2A211C',buttonText:'#FFFFFF'},
+ dark:{bg:'#17130F',ink:'#F3EDE6',mut:'#A69A90',line:'#33291F',accent:'#E0A48E',tint:'#241D17',button:'#F3EDE6',buttonText:'#17130F'}
 };
 function WudhuArticle({start,finish,close}){
- const{P,up,openGuide}=useContext(Ctx),ins=useSafeAreaInsets(),{width:winW}=useWindowDimensions();
+ const{P,up,openGuide}=useContext(Ctx),ins=useSafeAreaInsets(),{height:winH}=useWindowDimensions();
  const c=P.isDark?WUDHU_COLORS.dark:WUDHU_COLORS.light,g=G.wudhu,W=WUDHU_ARTICLE;
  const sv=useRef(null),tops=useRef([]),seen=useRef(start||0),jumped=useRef(false);
  const sy=useSharedValue(0),total=useSharedValue(1);
- const barH=ins.top+56,colW=Math.min(winW,600);
+ const barH=ins.top+56,heroH=Math.round(Math.min(winH*.58,560)),pad=24;
  const onScroll=e=>{const{contentOffset:{y},contentSize:{height},layoutMeasurement:{height:vh}}=e.nativeEvent;sy.value=y;total.value=Math.max(1,height-vh);
-  // Count a section as read once its heading has scrolled past the middle of the screen.
+  // A section counts as read once its heading passes the middle of the screen.
   let k=-1;tops.current.forEach((t,i)=>{if(t!=null&&t<y+vh*.5)k=i});
   if(k+1>seen.current){seen.current=k+1;const n=Math.min(k+1,g.steps.length-1);up(o=>({prog:{...o.prog,wudhu:Math.max(o.prog.wudhu||0,n)}}))}};
- const place=(i,y)=>{tops.current[i]=y;if(!jumped.current&&start>0&&i===start){jumped.current=true;requestAnimationFrame(()=>sv.current&&sv.current.scrollTo({y:Math.max(0,y-barH-8),animated:false}))}};
- const barStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[0,60],[0,1],Extrapolation.CLAMP)}));
- const titleStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[180,240],[0,1],Extrapolation.CLAMP)}));
+ const place=(i,y)=>{tops.current[i]=y;if(!jumped.current&&start>0&&i===start){jumped.current=true;requestAnimationFrame(()=>sv.current&&sv.current.scrollTo({y:Math.max(0,y-barH),animated:false}))}};
+ const barStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[heroH-140,heroH-60],[0,1],Extrapolation.CLAMP)}));
  const progStyle=useAnimatedStyle(()=>({width:`${Math.min(100,Math.max(0,sy.value/total.value*100))}%`}));
+ const heroStyle=useAnimatedStyle(()=>({transform:[{translateY:interpolate(sy.value,[-200,0,heroH],[-100,0,heroH*.35],Extrapolation.CLAMP)},{scale:interpolate(sy.value,[-200,0],[1.3,1],Extrapolation.CLAMP)}]}));
  const speak=t=>Speech.speak(t,{language:'ar-SA',rate:.7});
- const Body=({children,style})=><T style={[{fontSize:16,lineHeight:26,color:c.body},style]}>{children}</T>;
- const Photo=({i,ratio=4/3,style})=><View style={[{width:'100%',aspectRatio:ratio,borderRadius:22,overflow:'hidden',backgroundColor:c.tint},style]}><Image source={WUDHU_IMAGES[i]} accessibilityLabel={`${g.steps[i].t} illustration`} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></View>;
- const Arabic=({ar,tr,en,src,url})=><View style={{marginTop:18,padding:20,borderRadius:22,backgroundColor:c.card,borderWidth:1,borderColor:c.line}}>
-  <Pressable accessibilityRole="button" accessibilityLabel="Hear the Arabic" onPress={()=>speak(ar)} hitSlop={10} style={{alignSelf:'flex-end'}}><Ic n="volume-high-outline" s={17} c={c.mut}/></Pressable>
-  <T style={{fontFamily:ARABIC_FONT,fontSize:ar.length>60?25:32,lineHeight:ar.length>60?48:58,textAlign:'center',writingDirection:'rtl',color:c.ink}}>{ar}</T>
-  <T style={{fontSize:14,lineHeight:21,fontWeight:'500',textAlign:'center',marginTop:6,color:c.accent}}>{tr}</T>
-  <T style={{fontSize:13,lineHeight:20,textAlign:'center',marginTop:4,color:c.mut}}>{en}</T>
-  {src&&<Pressable accessibilityRole="link" onPress={()=>Linking.openURL(url).catch(()=>{})} style={{alignSelf:'center',marginTop:12,flexDirection:'row',alignItems:'center',gap:5}}><T style={{fontSize:12,color:c.mut,textDecorationLine:'underline'}}>{src}</T><Ic n="open-outline" s={12} c={c.mut}/></Pressable>}
- </View>;
- const Meta=({n,label})=><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n={n} s={15} c={c.accent}/><T style={{fontSize:13,color:c.mut}}>{label}</T></View>;
+ const Kicker=({children,style})=><T style={[{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.accent},style]}>{children}</T>;
+ const Rule=({style})=><View style={[{height:1,backgroundColor:c.line,marginHorizontal:pad},style]}/>;
+ const num=i=>String(i+1).padStart(2,'0');
  return<Modal visible animationType="slide" onRequestClose={close}><View style={{flex:1,backgroundColor:c.bg}}>
   <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
-  <ScrollView ref={sv} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{paddingTop:barH,paddingBottom:ins.bottom+36}}>
-   <View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:22}}>
-    {/* Hero */}
-    <Photo i={0} ratio={colW<420?1.05:4/3} style={{marginTop:4}}/>
-    <T style={{fontSize:11,fontWeight:'600',letterSpacing:1.6,color:c.accent,marginTop:24}}>PURIFICATION</T>
-    <T serif style={{fontSize:36,lineHeight:42,color:c.ink,marginTop:6}}>How to make wudhu</T>
-    <T serif style={{fontSize:18,lineHeight:28,fontStyle:'italic',color:c.body,marginTop:10}}>{W.intro}</T>
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:18,marginTop:18,paddingVertical:14,borderTopWidth:1,borderBottomWidth:1,borderColor:c.line}}>
-     <Meta n="list-outline" label={`${g.steps.length} steps`}/><Meta n="time-outline" label={`About ${g.min} min`}/><Meta n="water-outline" label="Clean water"/>
+  <ScrollView ref={sv} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:ins.bottom+40}}>
+   <View style={{width:'100%',maxWidth:600,alignSelf:'center'}}>
+    {/* Hero: full-bleed photo, title set below it */}
+    <View style={{height:heroH,overflow:'hidden',backgroundColor:c.tint}}>
+     <A.Image source={WUDHU_IMAGES[0]} accessibilityLabel="Preparing for wudhu beside a stone basin" resizeMode="cover" style={[{position:'absolute',top:0,left:0,width:'100%',height:'100%'},heroStyle]}/>
     </View>
-    <T serif style={{fontSize:22,lineHeight:28,color:c.ink,marginTop:28}}>When you need it</T>
-    <Body style={{marginTop:8}}>{W.when}</Body>
-    <View style={{flexDirection:'row',gap:12,marginTop:20,padding:16,borderRadius:18,backgroundColor:c.tint}}>
-     <Ic n="information-circle-outline" s={20} c={c.accent}/><T style={{flex:1,fontSize:14,lineHeight:22,color:c.body}}>{rich(W.note)}</T>
-    </View>
-    {/* The steps */}
-    {g.steps.map((st,i)=><View key={st.t} onLayout={e=>place(i,e.nativeEvent.layout.y+barH)} style={{marginTop:i?44:40}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-      <View style={{width:32,height:32,borderRadius:16,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:14,fontWeight:'700',color:c.bg}}>{i+1}</T></View>
-      <T serif style={{flex:1,fontSize:24,lineHeight:30,color:c.ink}}>{st.t}</T>
-      {st.x>0&&<View style={{paddingHorizontal:10,paddingVertical:4,borderRadius:99,borderWidth:1,borderColor:c.line}}><T style={{fontSize:12,fontWeight:'600',color:c.mut}}>{st.x===1?'Once':`${st.x}×`}</T></View>}
+    <View style={{paddingHorizontal:pad,paddingTop:30}}>
+     <Kicker>A GUIDE TO PURIFICATION</Kicker>
+     <T serif style={{fontSize:44,lineHeight:48,color:c.ink,marginTop:10,letterSpacing:-.5}}>Wudhu</T>
+     <T serif style={{fontSize:19,lineHeight:28,fontStyle:'italic',color:c.mut,marginTop:10}}>{W.intro}</T>
+     <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:22}}>
+      <T style={{fontSize:12,fontWeight:'600',letterSpacing:1.2,color:c.ink}}>{g.steps.length} STEPS</T><View style={{width:3,height:3,borderRadius:2,backgroundColor:c.mut}}/>
+      <T style={{fontSize:12,fontWeight:'600',letterSpacing:1.2,color:c.ink}}>{g.min} MIN</T>
      </View>
-     {i>0&&<Photo i={i} style={{marginTop:16}}/>}
-     <Body style={{marginTop:14}}>{st.d}</Body>
-     {st.more&&<T style={{fontSize:14,lineHeight:22,color:c.mut,marginTop:8}}>{st.more}</T>}
-     {st.ar&&<Arabic {...st}/>}
-    </View>)}
-    {/* After */}
-    <View style={{height:1,backgroundColor:c.line,marginTop:44}}/>
-    <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:32}}>{W.after.t}</T>
-    <Body style={{marginTop:8}}>{rich(W.after.d)}</Body>
-    <Arabic {...W.after}/>
-    <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:40}}>What breaks wudhu</T>
-    <Body style={{marginTop:8}}>Your wudhu lasts until one of these happens. Then you make it again before your next prayer.</Body>
-    <View style={{marginTop:14,borderRadius:20,backgroundColor:c.card,borderWidth:1,borderColor:c.line,paddingHorizontal:16}}>
-     {W.breaks.map((b,k)=><View key={b} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:14,borderTopWidth:k?1:0,borderColor:c.line}}><View style={{width:6,height:6,borderRadius:3,backgroundColor:c.accent}}/><T style={{fontSize:15,color:c.ink}}>{b}</T></View>)}
+     <T style={{fontSize:13,lineHeight:20,color:c.mut,marginTop:6}}>{W.note}</T>
     </View>
-    <T style={{fontSize:14,lineHeight:22,color:c.mut,marginTop:12}}>{W.breaksNote}</T>
-    {/* Finish */}
-    <View style={{marginTop:40,padding:22,borderRadius:24,backgroundColor:c.tint,alignItems:'center'}}>
-     <Ic n="water-outline" s={26} c={c.accent}/>
-     <T serif style={{fontSize:22,lineHeight:28,color:c.ink,marginTop:8,textAlign:'center'}}>You’re ready to pray</T>
-     <T style={{fontSize:14,lineHeight:21,color:c.mut,marginTop:6,textAlign:'center'}}>Take your time. With a little practice, the whole thing takes about three minutes.</T>
-     <Pressable accessibilityRole="button" onPress={finish} style={{alignSelf:'stretch',marginTop:18,height:52,borderRadius:99,backgroundColor:c.button,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8}}><T style={{fontSize:15,fontWeight:'600',color:c.buttonText}}>I’ve read the guide</T><Ic n="checkmark" s={17} c={c.buttonText}/></Pressable>
-     <Pressable accessibilityRole="button" onPress={()=>{finish();setTimeout(()=>openGuide('salah'),350)}} style={{marginTop:12,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:6}}><T style={{fontSize:14,fontWeight:'600',color:c.accent}}>Continue to the prayer guide</T><Ic n="arrow-forward" s={15} c={c.accent}/></Pressable>
+    {/* Steps: full-bleed photo, numeral, title, one line */}
+    {g.steps.map((st,i)=><View key={st.t} onLayout={e=>place(i,e.nativeEvent.layout.y)} style={{marginTop:i?64:56}}>
+     {i>0&&<View style={{width:'100%',aspectRatio:4/3,backgroundColor:c.tint,marginBottom:24}}><Image source={WUDHU_IMAGES[i]} accessibilityLabel={`${st.t} illustration`} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></View>}
+     <View style={{paddingHorizontal:pad}}>
+      <View style={{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'}}>
+       <T serif style={{fontSize:56,lineHeight:58,color:c.accent,fontWeight:'400'}}>{num(i)}</T>
+       {st.x>0&&<T style={{fontSize:11,fontWeight:'600',letterSpacing:1.6,color:c.mut,marginBottom:10}}>{st.x===1?'ONCE':`${st.x} TIMES`}</T>}
+      </View>
+      <View style={{height:1,backgroundColor:c.line,marginTop:10}}/>
+      <T serif style={{fontSize:28,lineHeight:34,color:c.ink,marginTop:14}}>{st.t}</T>
+      <T style={{fontSize:17,lineHeight:26,color:c.mut,marginTop:6}}>{st.d}</T>
+      {st.ar&&<Pressable accessibilityRole="button" accessibilityLabel={`Hear ${st.tr}`} onPress={()=>speak(st.ar)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:18}}>
+       <T style={{fontFamily:ARABIC_FONT,fontSize:30,lineHeight:50,color:c.ink}}>{st.ar}</T>
+       <View style={{flex:1}}><T style={{fontSize:14,fontStyle:'italic',color:c.accent}}>{st.tr}</T><T style={{fontSize:12,color:c.mut}}>{st.en}</T></View>
+       <Ic n="volume-medium-outline" s={18} c={c.mut}/>
+      </Pressable>}
+     </View>
+    </View>)}
+    {/* After wudhu: a pull-quote, no card */}
+    <View style={{marginTop:80,marginHorizontal:pad,paddingVertical:36,borderTopWidth:1,borderBottomWidth:1,borderColor:c.line,alignItems:'center'}}>
+     <Kicker>WHEN YOU FINISH, SAY</Kicker>
+     <T style={{fontFamily:ARABIC_FONT,fontSize:28,lineHeight:54,textAlign:'center',writingDirection:'rtl',color:c.ink,marginTop:18}}>{W.after.ar}</T>
+     <T serif style={{fontSize:16,lineHeight:25,fontStyle:'italic',textAlign:'center',color:c.ink,marginTop:14}}>“{W.after.en}”</T>
+     <View style={{flexDirection:'row',alignItems:'center',gap:16,marginTop:18}}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Hear the Arabic" onPress={()=>speak(W.after.ar)} hitSlop={10} style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n="volume-medium-outline" s={16} c={c.accent}/><T style={{fontSize:13,fontWeight:'600',color:c.accent}}>Listen</T></Pressable>
+      <View style={{width:3,height:3,borderRadius:2,backgroundColor:c.mut}}/>
+      <Pressable accessibilityRole="link" onPress={()=>Linking.openURL(W.after.url).catch(()=>{})} hitSlop={10}><T style={{fontSize:13,color:c.mut}}>{W.after.src}</T></Pressable>
+     </View>
+    </View>
+    {/* What breaks it: a quiet 2×2 grid */}
+    <View style={{paddingHorizontal:pad,marginTop:56}}>
+     <Kicker>WHAT BREAKS WUDHU</Kicker>
+     <View style={{flexDirection:'row',flexWrap:'wrap',marginTop:14,borderTopWidth:1,borderLeftWidth:1,borderColor:c.line}}>
+      {W.breaks.map(([b,icon])=><View key={b} style={{width:'50%',paddingVertical:20,paddingHorizontal:14,borderRightWidth:1,borderBottomWidth:1,borderColor:c.line,gap:10}}><Ic n={icon} s={20} c={c.accent}/><T style={{fontSize:15,color:c.ink}}>{b}</T></View>)}
+     </View>
+     <T style={{fontSize:13,lineHeight:20,color:c.mut,marginTop:12}}>{W.breaksNote}</T>
+    </View>
+    {/* Close */}
+    <View style={{paddingHorizontal:pad,marginTop:72,alignItems:'center'}}>
+     <T serif style={{fontSize:30,lineHeight:36,color:c.ink,textAlign:'center'}}>You’re ready to pray.</T>
+     <Pressable accessibilityRole="button" onPress={finish} style={{alignSelf:'stretch',marginTop:24,height:54,borderRadius:99,backgroundColor:c.button,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:15,fontWeight:'600',color:c.buttonText}}>Done</T></Pressable>
+     <Pressable accessibilityRole="button" onPress={()=>{finish();setTimeout(()=>openGuide('salah'),350)}} style={{marginTop:14,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:6}}><T style={{fontSize:14,fontWeight:'600',color:c.accent}}>Continue to the prayer guide</T><Ic n="arrow-forward" s={15} c={c.accent}/></Pressable>
     </View>
    </View>
   </ScrollView>
-  {/* Top bar: transparent over the hero, fills in with the page colour as you scroll. */}
+  {/* Top bar: invisible over the hero, fills in once you pass it. */}
   <View pointerEvents="box-none" style={{position:'absolute',top:0,left:0,right:0,height:barH,paddingTop:ins.top,justifyContent:'center'}}>
    <A.View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{backgroundColor:c.bg,borderBottomWidth:1,borderColor:c.line},barStyle]}/>
    <View pointerEvents="box-none" style={{flexDirection:'row',alignItems:'center',paddingHorizontal:16,width:'100%',maxWidth:600,alignSelf:'center'}}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Close wudhu guide" onPress={close} style={{width:38,height:38,borderRadius:19,backgroundColor:c.card,borderWidth:1,borderColor:c.line,alignItems:'center',justifyContent:'center'}}><Ic n="close" s={18} c={c.ink}/></Pressable>
-    <A.View pointerEvents="none" style={[{flex:1,alignItems:'center',marginRight:38},titleStyle]}><T serif style={{fontSize:16,color:c.ink}}>How to make wudhu</T></A.View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close wudhu guide" onPress={close} style={{width:38,height:38,borderRadius:19,backgroundColor:P.isDark?'rgba(23,19,15,.72)':'rgba(255,255,255,.85)',alignItems:'center',justifyContent:'center',...GLASS}}><Ic n="close" s={18} c={c.ink}/></Pressable>
+    <A.View pointerEvents="none" style={[{flex:1,alignItems:'center',marginRight:38},barStyle]}><T style={{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.ink}}>WUDHU</T></A.View>
    </View>
    <A.View pointerEvents="none" style={[{position:'absolute',left:0,bottom:0,height:2,backgroundColor:c.accent},progStyle]}/>
   </View>
