@@ -7,6 +7,8 @@ import * as Speech from 'expo-speech';
 import * as Notifications from 'expo-notifications';
 import A,{FadeIn,useReducedMotion,ReducedMotionConfig,ReduceMotion} from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import {useFonts,Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic} from '@expo-google-fonts/lora';
+import {Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold} from '@expo-google-fonts/inter';
 import Svg,{Circle,G as SG,Path,Text as SText} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
@@ -67,9 +69,16 @@ const dkey=d=>`${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;
 /* Mobile type scale: small sizes step up for comfortable reading on a phone, headings stay as designed. */
 const TYPE={9:11,10:11,11:12,12:13,13:14,14:15,15:16,16:17,17:18};
 const fit=(fs,raw)=>raw?fs:(TYPE[fs]||fs);
+/* Type pairing from ui-ux-pro-max ("Wellness Calm" heading + Inter UI): Lora for headings, Inter for everything else.
+   Each weight is its own family so no platform fakes bold or italic. */
+const w=x=>{const n=parseInt(x==='bold'?700:x||400,10);return n>=800?800:n>=700?700:n>=600?600:n>=500?500:400};
+const LORA={400:'Lora_400Regular',500:'Lora_500Medium',600:'Lora_600SemiBold',700:'Lora_700Bold'},LORA_I={400:'Lora_400Regular_Italic',500:'Lora_500Medium_Italic',600:'Lora_500Medium_Italic',700:'Lora_500Medium_Italic'};
+const INTER={400:'Inter_400Regular',500:'Inter_500Medium',600:'Inter_600SemiBold',700:'Inter_700Bold',800:'Inter_800ExtraBold'};
+const face=f=>{if(f.fontFamily&&f.fontFamily!==SERIF)return f;const k=w(f.fontWeight),it=f.fontStyle==='italic';
+ const fam=f.fontFamily===SERIF?(it?LORA_I[k]:LORA[Math.min(k,700)]):INTER[k];const{fontWeight,fontStyle,...r}=f;return{...r,fontFamily:fam,...(it&&f.fontFamily!==SERIF?{fontStyle:'italic'}:null)}};
 const T=({style,serif,raw,...p})=>{const{P}=useContext(Ctx);const f=StyleSheet.flatten([{color:P.ink,fontSize:14},serif&&{fontFamily:SERIF},style])||{};const fs=fit(f.fontSize,raw),d=fs-f.fontSize;
  const big=fs>=22;const lh=f.lineHeight!=null?f.lineHeight+d*1.3:Math.round(fs*(big?1.18:1.38));
- return<Text maxFontSizeMultiplier={1.35} {...p} style={{...f,fontSize:fs,lineHeight:lh,...(big&&serif&&f.letterSpacing==null?{letterSpacing:-0.4}:null)}}/>};
+ return<Text maxFontSizeMultiplier={1.35} {...p} style={{...face(f),fontSize:fs,lineHeight:lh,...(big&&serif&&f.letterSpacing==null?{letterSpacing:-0.4}:null)}}/>};
 const M=({style,...p})=>{const{P}=useContext(Ctx);return<T {...p} style={[{color:P.mut,fontSize:12},style]}/>};
 /* ---------- motion (Emil Kowalski's animate-expo rules) ----------
    UI never eases in. Press 120ms, small state 180ms, entrances 220-300ms, sheets use the iOS sheet curve. */
@@ -92,7 +101,7 @@ const Pressable=React.forwardRef(({style,noScale,onPressIn,onPressOut,...p},ref)
  return<APressable ref={ref} pressRetentionOffset={16} {...p}
   onPressIn={e=>{live&&setDown(true);onPressIn&&onPressIn(e)}} onPressOut={e=>{setDown(false);onPressOut&&onPressOut(e)}}
   style={{...b,transform:tf,transitionProperty:'transform',transitionDuration:'120ms',transitionTimingFunction:EASE_OUT}}/>});
-const Ic=({n,s=22,c})=>{const{P}=useContext(Ctx);return<Ionicons name={n} size={s} color={c||P.ink}/>};
+const Ic=({n,s=22,c})=>{const{P}=useContext(Ctx);return<Ionicons name={n} size={s} color={c||P.ink} accessible={false} importantForAccessibility="no" aria-hidden/>};
 const Card=({style,...p})=>{const{P}=useContext(Ctx);return<View {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:24,padding:16,marginTop:12},style]}/>};
 const Btn=({label,onPress,dark,style,disabled})=>{const{P}=useContext(Ctx);return<Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[{backgroundColor:dark?P.dk:P.clay,borderRadius:99,paddingVertical:14,paddingHorizontal:18,minHeight:52,justifyContent:'center',alignItems:'center',opacity:disabled?0.6:1},style]}><T style={{color:dark?P.dkt:'#fff',fontWeight:'600',fontSize:15}}>{label}</T></Pressable>};
 const Round=({n,onPress,dim,s=44})=>{const{P}=useContext(Ctx);return<Pressable onPress={onPress} style={{width:s,height:s,borderRadius:s/2,borderWidth:1,borderColor:P.line,backgroundColor:P.card,alignItems:'center',justifyContent:'center',opacity:dim?.4:1}}><Ic n={n} s={18}/></Pressable>};
@@ -101,7 +110,7 @@ const Segs=({n,f})=>{const{P}=useContext(Ctx);return<View style={{flexDirection:
 const H1=({children,style})=><T serif style={[{fontSize:30,lineHeight:34},style]}>{children}</T>;
 const Label=({children,style})=><M style={[{letterSpacing:1.4,textTransform:'uppercase',fontSize:9,fontWeight:'600'},style]}>{children}</M>;
 const Sheet=({open,onClose,children})=>{const{P}=useContext(Ctx);const i=useSafeAreaInsets(),reduced=useReducedMotion();return<Modal visible={open} transparent animationType="fade" onRequestClose={onClose}><Pressable noScale accessibilityLabel="Close" onPress={onClose} style={{flex:1,backgroundColor:'rgba(0,0,0,.4)',justifyContent:'flex-end'}}><A.View style={reduced?null:{animationName:{from:{transform:[{translateY:'100%'}]},to:{transform:[{translateY:0}]}},animationDuration:'320ms',animationTimingFunction:EASE_SHEET,animationFillMode:'both'}}><RNPressable style={{backgroundColor:P.bg,borderTopLeftRadius:28,borderTopRightRadius:28,padding:22,paddingBottom:22+i.bottom,gap:14}}>{children}</RNPressable></A.View></Pressable></Modal>};
-const Field=({P,...p})=><TextInput placeholderTextColor={P.mut} {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:16,padding:14,color:P.ink,fontSize:16},Platform.OS==='web'&&{outlineStyle:'none'},p.multiline&&{minHeight:90,textAlignVertical:'top'},p.style]}/>;
+const Field=({P,...p})=><TextInput placeholderTextColor={P.mut} {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:16,padding:14,color:P.ink,fontSize:16,fontFamily:'Inter_400Regular'},Platform.OS==='web'&&{outlineStyle:'none'},p.multiline&&{minHeight:90,textAlignVertical:'top'},p.style]}/>;
 
 function TakbirMotion({style,colors}){
  const[run,setRun]=useState(0);
@@ -129,7 +138,7 @@ function SalahPositionImage({source,label,style,colors,repeat,onPress}){
 }
 
 /* ---------- app ---------- */
-export default function Root(){return<SafeAreaProvider><ReducedMotionConfig mode={ReduceMotion.System}/><App/></SafeAreaProvider>}
+export default function Root(){const[fontsReady]=useFonts({Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic,Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold});if(!fontsReady)return null;return<SafeAreaProvider><ReducedMotionConfig mode={ReduceMotion.System}/><App/></SafeAreaProvider>}
 function App(){
  const dark=Platform.OS!=='web'&&useColorScheme()==='dark',P=dark?DARK:LIGHT,ins=useSafeAreaInsets();
  const navMuted=P.mut;
@@ -155,7 +164,7 @@ function App(){
  const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
  const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['community','Community']];const askOpen=tab==='learn'&&learnView==='questions';
  return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark?'light-content':'dark-content'}/>
-  <ScrollView contentContainerStyle={{paddingHorizontal:18,paddingTop:ins.top+22,paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><V/></ScrollView>
+  <ScrollView contentContainerStyle={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+22,paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><V/></ScrollView>
   <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,...(Platform.OS==='web'?{backgroundColor:dark?'rgba(26,22,19,.86)':'rgba(247,245,241,.86)',backdropFilter:'saturate(180%) blur(18px)'}:null)}}>
    {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':t[0]==='learn'?'book-open':'users';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<View style={{width:22,height:22}}><Feather name="moon" size={22} color={color}/><Feather name="plus" size={9} color={color} style={{position:'absolute',top:-2,right:-3}}/></View>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
   {askOpen&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
@@ -181,7 +190,7 @@ function Home(){
     <View style={{flex:1}}><T serif style={{fontSize:15}}>{m?g.title:'Review any step'}</T><M>Today · {g.min} min</M></View>
     <View style={{width:36,height:36,borderRadius:18,backgroundColor:P.clay,alignItems:'center',justifyContent:'center'}}><Ic n="arrow-forward-outline" s={16} c="#fff"/></View></View><Segs n={g.steps.length} f={ps}/></Card></Pressable>
   <View style={{flexDirection:'row',justifyContent:'space-between',marginTop:32}}><Label>Your path</Label><M>Step {Math.min(idx+1,4)} of 4</M></View>
-  <View style={{flexDirection:'row',marginTop:12,position:'relative'}}><View pointerEvents="none" style={{position:'absolute',top:20,left:'12.5%',right:'12.5%',height:1,backgroundColor:P.line}}/>{path.map((p,i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={`Open ${p[0]}`} onPress={()=>openGuide(['shahada','wudhu','salah','words'][i])} style={{flex:1,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:20,borderWidth:i===idx?1.2:0,borderColor:i===idx&&P===LIGHT?'#AA7A6B':P.line,backgroundColor:P.bg,alignItems:'center',justifyContent:'center',marginBottom:5}}>{i<idx?<Ic n="checkmark" s={16} c={P.clay}/>:p[1]==='hand-wash-outline'?<MaterialCommunityIcons name={p[1]} size={18} color={i===idx?P.clay:'#B4ADA5'}/>:<Ic n={p[1]} s={16} c={i===idx?P.clay:'#B4ADA5'}/>}</View><M style={{fontSize:10,color:i===idx?P.ink:P.mut,textAlign:'center'}}>{p[0]}</M></Pressable>)}</View>
+  <View style={{flexDirection:'row',marginTop:12,position:'relative'}}><View pointerEvents="none" style={{position:'absolute',top:20,left:'12.5%',right:'12.5%',height:1,backgroundColor:P.line}}/>{path.map((p,i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={`Open ${p[0]}`} onPress={()=>openGuide(['shahada','wudhu','salah','words'][i])} style={{flex:1,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:20,borderWidth:i===idx?1.2:0,borderColor:i===idx&&P===LIGHT?'#AA7A6B':P.line,backgroundColor:P.bg,alignItems:'center',justifyContent:'center',marginBottom:5}}>{i<idx?<Ic n="checkmark" s={16} c={P.clay}/>:p[1]==='hand-wash-outline'?<MaterialCommunityIcons name={p[1]} size={18} color={i===idx?P.clay:P.mut}/>:<Ic n={p[1]} s={16} c={i===idx?P.clay:P.mut}/>}</View><M style={{fontSize:10,color:i===idx?P.ink:P.mut,textAlign:'center'}}>{p[0]}</M></Pressable>)}</View>
   <View style={{flexDirection:'row',gap:10,marginTop:27}}>
    {[
     {icon:'chatbubble-outline',title:'Ask anything',subtitle:'Privately',onPress:()=>openLearn('questions')},
@@ -189,7 +198,7 @@ function Home(){
    ].map((item,index)=><Pressable key={item.title} accessibilityRole="button" accessibilityLabel={`${item.title}. ${item.subtitle}`} onPress={item.onPress} style={{flex:1,height:116,borderRadius:21,borderWidth:1,borderColor:P.line,backgroundColor:index===0?P.soft:P.card,padding:12,justifyContent:'space-between'}}>
     <View style={{width:30,height:30,borderRadius:15,backgroundColor:index===0?P.card:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n={item.icon} s={14} c={P.clay}/></View>
     <View style={{flexDirection:'row',alignItems:'center',gap:5}}>
-     <View style={{flex:1}}><T serif numberOfLines={1} style={{fontSize:14,lineHeight:18}}>{item.title}</T><M style={{fontSize:10,marginTop:2}}>{item.subtitle}</M></View>
+     <View style={{flex:1}}><T serif numberOfLines={2} style={{fontSize:14,lineHeight:18}}>{item.title}</T><M style={{fontSize:10,marginTop:2}}>{item.subtitle}</M></View>
      <Ic n="arrow-forward" s={13} c={P.clay}/>
     </View>
    </Pressable>)}
