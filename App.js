@@ -1,10 +1,12 @@
 import React,{createContext,useCallback,useContext,useEffect,useRef,useState} from 'react';
-import {View,Text,ScrollView,Pressable as RNPressable,Modal,TextInput,Platform,Vibration,useColorScheme,Switch,StatusBar,Image,Animated,StyleSheet,Linking,Alert} from 'react-native';
+import {View,Text,ScrollView,Pressable as RNPressable,Modal,TextInput,Platform,useColorScheme,Switch,StatusBar,Image,StyleSheet,Linking,Alert} from 'react-native';
 import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
 import * as Notifications from 'expo-notifications';
+import A,{FadeIn,useReducedMotion,ReducedMotionConfig,ReduceMotion} from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 import Svg,{Circle,G as SG,Path,Text as SText} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
@@ -69,8 +71,27 @@ const T=({style,serif,raw,...p})=>{const{P}=useContext(Ctx);const f=StyleSheet.f
  const big=fs>=22;const lh=f.lineHeight!=null?f.lineHeight+d*1.3:Math.round(fs*(big?1.18:1.38));
  return<Text maxFontSizeMultiplier={1.35} {...p} style={{...f,fontSize:fs,lineHeight:lh,...(big&&serif&&f.letterSpacing==null?{letterSpacing:-0.4}:null)}}/>};
 const M=({style,...p})=>{const{P}=useContext(Ctx);return<T {...p} style={[{color:P.mut,fontSize:12},style]}/>};
-/* Every tappable thing gives a soft press response, like a native app. */
-const Pressable=React.forwardRef(({style,...p},ref)=><RNPressable ref={ref} {...p} style={st=>{const b=typeof style==='function'?style(st):style;return st.pressed&&p.onPress&&!p.disabled?[b,{opacity:.72}]:b}}/>);
+/* ---------- motion (Emil Kowalski's animate-expo rules) ----------
+   UI never eases in. Press 120ms, small state 180ms, entrances 220-300ms, sheets use the iOS sheet curve. */
+const EASE_OUT='cubic-bezier(0.23, 1, 0.32, 1)',EASE_IN_OUT='cubic-bezier(0.77, 0, 0.175, 1)',EASE_SHEET='cubic-bezier(0.32, 0.72, 0, 1)';
+const rise=(y=12)=>({from:{opacity:0,transform:[{translateY:y}]},to:{opacity:1,transform:[{translateY:0}]}});
+const fadeKF={from:{opacity:0},to:{opacity:1}};
+const enter=(reduced,ms=240,y=12,delay=0)=>({animationName:reduced?fadeKF:rise(y),animationDuration:`${ms}ms`,animationDelay:`${delay}ms`,animationTimingFunction:EASE_OUT,animationFillMode:'both'});
+/* Haptics: one per meaningful event, always paired with a visual. Silent on web. */
+const haptic=Platform.OS==='web'?{select(){},tap(){},ok(){},no(){}}:{
+ select:()=>Haptics.selectionAsync().catch(()=>{}),
+ tap:()=>Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(()=>{}),
+ ok:()=>Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(()=>{}),
+ no:()=>Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(()=>{})};
+/* Every tappable thing scales to 0.97 on press-in over 120ms: felt more than seen. */
+const APressable=A.createAnimatedComponent(RNPressable);
+const Pressable=React.forwardRef(({style,noScale,onPressIn,onPressOut,...p},ref)=>{
+ const[down,setDown]=useState(false),live=!!p.onPress&&!p.disabled&&!noScale;
+ const b=StyleSheet.flatten(typeof style==='function'?style({pressed:down}):style)||{};
+ const tf=[...(b.transform||[]),{scale:down&&live?.97:1}];
+ return<APressable ref={ref} pressRetentionOffset={16} {...p}
+  onPressIn={e=>{live&&setDown(true);onPressIn&&onPressIn(e)}} onPressOut={e=>{setDown(false);onPressOut&&onPressOut(e)}}
+  style={{...b,transform:tf,transitionProperty:'transform',transitionDuration:'120ms',transitionTimingFunction:EASE_OUT}}/>});
 const Ic=({n,s=22,c})=>{const{P}=useContext(Ctx);return<Ionicons name={n} size={s} color={c||P.ink}/>};
 const Card=({style,...p})=>{const{P}=useContext(Ctx);return<View {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:24,padding:16,marginTop:12},style]}/>};
 const Btn=({label,onPress,dark,style,disabled})=>{const{P}=useContext(Ctx);return<Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[{backgroundColor:dark?P.dk:P.clay,borderRadius:99,paddingVertical:14,paddingHorizontal:18,minHeight:52,justifyContent:'center',alignItems:'center',opacity:disabled?0.6:1},style]}><T style={{color:dark?P.dkt:'#fff',fontWeight:'600',fontSize:15}}>{label}</T></Pressable>};
@@ -79,23 +100,15 @@ const Chip=({label,on,onPress})=>{const{P}=useContext(Ctx);return<Pressable onPr
 const Segs=({n,f})=>{const{P}=useContext(Ctx);return<View style={{flexDirection:'row',gap:6,marginTop:12}}>{Array.from({length:n},(_,i)=><View key={i} style={{flex:1,height:2,borderRadius:3,backgroundColor:i<f?P.clay:P.line}}/>)}</View>};
 const H1=({children,style})=><T serif style={[{fontSize:30,lineHeight:34},style]}>{children}</T>;
 const Label=({children,style})=><M style={[{letterSpacing:1.4,textTransform:'uppercase',fontSize:9,fontWeight:'600'},style]}>{children}</M>;
-const Sheet=({open,onClose,children})=>{const{P}=useContext(Ctx);const i=useSafeAreaInsets();return<Modal visible={open} transparent animationType="slide" onRequestClose={onClose}><Pressable onPress={onClose} style={{flex:1,backgroundColor:'rgba(0,0,0,.4)',justifyContent:'flex-end'}}><Pressable style={{backgroundColor:P.bg,borderTopLeftRadius:28,borderTopRightRadius:28,padding:22,paddingBottom:22+i.bottom,gap:14}}>{children}</Pressable></Pressable></Modal>};
+const Sheet=({open,onClose,children})=>{const{P}=useContext(Ctx);const i=useSafeAreaInsets(),reduced=useReducedMotion();return<Modal visible={open} transparent animationType="fade" onRequestClose={onClose}><Pressable noScale accessibilityLabel="Close" onPress={onClose} style={{flex:1,backgroundColor:'rgba(0,0,0,.4)',justifyContent:'flex-end'}}><A.View style={reduced?null:{animationName:{from:{transform:[{translateY:'100%'}]},to:{transform:[{translateY:0}]}},animationDuration:'320ms',animationTimingFunction:EASE_SHEET,animationFillMode:'both'}}><RNPressable style={{backgroundColor:P.bg,borderTopLeftRadius:28,borderTopRightRadius:28,padding:22,paddingBottom:22+i.bottom,gap:14}}>{children}</RNPressable></A.View></Pressable></Modal>};
 const Field=({P,...p})=><TextInput placeholderTextColor={P.mut} {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:16,padding:14,color:P.ink,fontSize:16},Platform.OS==='web'&&{outlineStyle:'none'},p.multiline&&{minHeight:90,textAlignVertical:'top'},p.style]}/>;
 
 function TakbirMotion({style,colors}){
- const opacity=useRef(new Animated.Value(0)).current;
- const replay=useCallback(()=>{
-  opacity.stopAnimation();
-  opacity.setValue(0);
-  Animated.sequence([
-   Animated.delay(650),
-   Animated.timing(opacity,{toValue:1,duration:1100,useNativeDriver:true})
-  ]).start();
- },[opacity]);
- useEffect(()=>{replay();return()=>opacity.stopAnimation()},[opacity,replay]);
+ const[run,setRun]=useState(0);
+ const replay=useCallback(()=>{setRun(r=>r+1)},[]);
  return<Pressable accessibilityRole="button" accessibilityLabel="Replay the movement from raised hands to folded hands" onPress={replay} style={style}>
   <Image source={SALAH_IMAGES[0]} accessibilityLabel="Hands raised beside the face" resizeMode="cover" style={{width:'100%',height:'100%'}}/>
-  <Animated.Image source={SALAH_IMAGES[1]} accessibilityLabel="Hands folded over the chest" resizeMode="cover" style={[StyleSheet.absoluteFillObject,{opacity,transform:[{scale:1.04},{translateX:-3},{translateY:8}]}]}/>
+  <A.Image key={run} source={SALAH_IMAGES[1]} accessibilityLabel="Hands folded over the chest" resizeMode="cover" style={[StyleSheet.absoluteFillObject,{transform:[{scale:1.04},{translateX:-3},{translateY:8}],animationName:fadeKF,animationDuration:'1100ms',animationDelay:'650ms',animationTimingFunction:EASE_IN_OUT,animationFillMode:'both'}]}/>
   <View pointerEvents="none" style={{position:'absolute',left:14,bottom:14,paddingHorizontal:14,height:44,borderRadius:22,backgroundColor:colors.card,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:7}}>
    <Ic n="repeat" s={15} c={colors.ink}/><T style={{fontSize:12,fontWeight:'600',color:colors.ink}}>Replay motion</T>
   </View>
@@ -116,7 +129,7 @@ function SalahPositionImage({source,label,style,colors,repeat,onPress}){
 }
 
 /* ---------- app ---------- */
-export default function Root(){return<SafeAreaProvider><App/></SafeAreaProvider>}
+export default function Root(){return<SafeAreaProvider><ReducedMotionConfig mode={ReduceMotion.System}/><App/></SafeAreaProvider>}
 function App(){
  const dark=Platform.OS!=='web'&&useColorScheme()==='dark',P=dark?DARK:LIGHT,ins=useSafeAreaInsets();
  const navMuted=P.mut;
@@ -229,7 +242,7 @@ function Qibla(){
  useEffect(()=>{let sub;(async()=>{try{const{status}=await Location.requestForegroundPermissionsAsync();if(status!=='granted')throw 0;
   sub=await Location.watchHeadingAsync(x=>setH(x.trueHeading>=0?x.trueHeading:x.magHeading))}catch(e){setErr(true)}})();return()=>sub&&sub.remove()},[]);
  const diff=h==null?null:((q-h+540)%360)-180,ok=diff!=null&&Math.abs(diff)<4;
- useEffect(()=>{if(ok)Vibration.vibrate(30)},[ok]);
+ useEffect(()=>{if(ok)haptic.tap()},[ok]);
  return<View style={{alignItems:'center',marginTop:28}}><View style={{width:260,height:260,alignItems:'center',justifyContent:'center'}}>
   <Svg width={260} height={260} viewBox="0 0 200 200" style={{position:'absolute'}}><Circle cx="100" cy="100" r="92" stroke={ok?P.clay:P.line} strokeWidth="3" fill="none"/>
    <SG rotation={-(h||0)} origin="100,100"><SText x="100" y="28" textAnchor="middle" fontSize="14" fill={P.mut}>N</SText><SG rotation={q} origin="100,100"><Circle cx="100" cy="22" r="11" fill={P.clay}/><Path d="M100 50V36" stroke={P.clay} strokeWidth="2"/></SG></SG><Path d="M100 188l-6 10h12z" fill={P.ink}/></Svg>
@@ -288,7 +301,7 @@ function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
  const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['duas','Duas','hand-left-outline'],['questions','Ask','chatbubbles-outline']];
  return<View accessibilityRole="tablist" style={{flexDirection:'row',backgroundColor:P.soft,borderRadius:99,padding:4,marginBottom:22}}>
-  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>setLearnView(id)} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
+  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
    <T style={{fontSize:14,fontWeight:on?'600':'500',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
  </View>
@@ -320,8 +333,7 @@ function Chunky({color,edge,onPress,disabled,style,children,label,radius=18}){
 }
 
 function PathNode({state,icon,title,offset,bubble,unit,onPress,guide}){
- const{P}=useContext(Ctx),pulse=useRef(new Animated.Value(0)).current,current=state==='current',locked=state==='locked',done=state==='done';
- useEffect(()=>{if(!current)return;const loop=Animated.loop(Animated.sequence([Animated.timing(pulse,{toValue:1,duration:1200,useNativeDriver:true}),Animated.timing(pulse,{toValue:0,duration:1200,useNativeDriver:true})]));loop.start();return()=>loop.stop()},[current,pulse]);
+ const{P}=useContext(Ctx),reduced=useReducedMotion(),current=state==='current',locked=state==='locked',done=state==='done';
  const size=current?76:64;
  return<View style={{alignItems:'center',marginTop:bubble?4:12,width:170,transform:[{translateX:offset}]}}>
   {bubble&&<View style={{alignItems:'center',marginBottom:6}}>
@@ -329,7 +341,7 @@ function PathNode({state,icon,title,offset,bubble,unit,onPress,guide}){
    <View style={{width:12,height:12,backgroundColor:unit.color,transform:[{rotate:'45deg'}],marginTop:-7}}/>
   </View>}
   <View style={{width:size+18,height:size+18,alignItems:'center',justifyContent:'center'}}>
-   {current&&<Animated.View pointerEvents="none" style={{position:'absolute',width:size+18,height:size+18,borderRadius:(size+18)/2,borderWidth:4,borderColor:unit.color,opacity:pulse.interpolate({inputRange:[0,1],outputRange:[.2,.6]}),transform:[{scale:pulse.interpolate({inputRange:[0,1],outputRange:[.92,1.05]})}]}}/>}
+   {current&&<A.View pointerEvents="none" style={{position:'absolute',width:size+18,height:size+18,borderRadius:(size+18)/2,borderWidth:4,borderColor:unit.color,opacity:.4,...(reduced?null:{animationName:{from:{opacity:.2,transform:[{scale:.94}]},to:{opacity:.6,transform:[{scale:1.04}]}},animationDuration:'1400ms',animationIterationCount:'infinite',animationDirection:'alternate',animationTimingFunction:EASE_IN_OUT})}}/>}
    {done&&<View pointerEvents="none" style={{position:'absolute',top:-2,right:2}}><Star8 size={22} color="#D98A1E"/></View>}
    <Chunky label={`${title}${done?', completed':locked?', locked':', start'}${guide?', practice':''}`} disabled={locked} onPress={onPress} radius={size/2} color={locked?P.soft:unit.color} edge={locked?P.line:unit.edge} style={{width:size,height:size,opacity:1}}>
     <Ic n={done?'checkmark':locked?'lock-closed':icon} s={current?32:26} c={locked?P.mut:'#fff'}/>
@@ -373,7 +385,7 @@ function UnitRow({unit,index,state,doneCount,onPress,last,expanded}){
 }
 
 function LearnPath(){
- const{P,s,now,openLesson}=useContext(Ctx);
+ const{P,s,now,openLesson}=useContext(Ctx),reduced=useReducedMotion();
  const[topicsOpen,setTopicsOpen]=useState(false),[openDone,setOpenDone]=useState(null);
  const doneTotal=FLAT.filter(l=>lessonDone(l,s)).length;
  const streak=streakOf(s.days,now),learnedToday=(s.days||[]).includes(dayKey(new Date(now)));
@@ -403,7 +415,7 @@ function LearnPath(){
   {done.length>0&&<Card style={{padding:0,marginTop:22,borderRadius:22,overflow:'hidden'}}>
    {done.map((x,i)=><View key={x.u.id}>
     <UnitRow unit={x.u} index={x.ui} state="done" doneCount={x.doneCount} expanded={openDone===x.u.id} last={i===done.length-1&&openDone!==x.u.id} onPress={()=>setOpenDone(openDone===x.u.id?null:x.u.id)}/>
-    {openDone===x.u.id&&nodes(x.u)}
+    {openDone===x.u.id&&<A.View style={enter(reduced,240,8)}>{nodes(x.u)}</A.View>}
    </View>)}
   </Card>}
 
@@ -426,12 +438,12 @@ function LearnPath(){
    <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600'}}>Keep exploring</T><M style={{fontSize:13}}>{LEARN_TOPICS.length} guides from Revert Guide</M></View>
    <Ic n={topicsOpen?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
   </Pressable>
-  {topicsOpen&&<Card style={{paddingVertical:0,paddingHorizontal:14,marginTop:10,borderRadius:22}}>
+  {topicsOpen&&<A.View style={enter(reduced,220,6)}><Card style={{paddingVertical:0,paddingHorizontal:14,marginTop:10,borderRadius:22}}>
    {LEARN_TOPICS.map(([slug,title,description],i)=><Pressable key={slug} accessibilityRole="link" onPress={()=>openTopic(slug)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:13,borderTopWidth:i?1:0,borderColor:P.line}}>
     <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'600'}}>{title}</T><M style={{fontSize:13,lineHeight:18,marginTop:2}}>{description}</M></View><Ic n="open-outline" s={16} c={P.mut}/>
    </Pressable>)}
    <Pressable accessibilityRole="link" onPress={()=>openTopic('')} style={{paddingVertical:14,alignItems:'center',borderTopWidth:1,borderColor:P.line}}><T style={{fontSize:14,color:P.clay,fontWeight:'600'}}>Visit all Revert Guide topics</T></Pressable>
-  </Card>}
+  </Card></A.View>}
   <M style={{textAlign:'center',fontSize:12,lineHeight:18,marginTop:22,paddingHorizontal:16,marginBottom:8}}>Lessons follow mainstream Sunni teaching. Where schools differ, follow your local mosque.</M>
  </View>
 }
@@ -441,22 +453,20 @@ function LessonPlayer({lessonId,close}){
  const{P,s,up,now}=useContext(Ctx),ins=useSafeAreaInsets();
  const lesson=lessonId?findLesson(lessonId):null;
  const[queue,setQueue]=useState([]),[pos,setPos]=useState(0),[pick,setPick]=useState(null),[result,setResult]=useState(null),[stats,setStats]=useState({right:0,wrong:0}),[finished,setFinished]=useState(false),[startedAt,setStartedAt]=useState(Date.now());
- const panel=useRef(new Animated.Value(0)).current,enter=useRef(new Animated.Value(1)).current,bar=useRef(new Animated.Value(0)).current;
- useEffect(()=>{if(lesson&&lesson.kind==='lesson'){setQueue(lesson.cards.map((_,i)=>i));setPos(0);setPick(null);setResult(null);setStats({right:0,wrong:0});setFinished(false);setStartedAt(Date.now());panel.setValue(0)}},[lessonId]);
- useEffect(()=>{if(queue.length)Animated.timing(bar,{toValue:finished?1:pos/queue.length,duration:350,useNativeDriver:false}).start()},[pos,queue.length,finished,bar]);
+ const reduced=useReducedMotion();
+ useEffect(()=>{if(lesson&&lesson.kind==='lesson'){setQueue(lesson.cards.map((_,i)=>i));setPos(0);setPick(null);setResult(null);setStats({right:0,wrong:0});setFinished(false);setStartedAt(Date.now())}},[lessonId]);
  useEffect(()=>()=>Speech.stop(),[]);
  if(!lesson||lesson.kind!=='lesson')return null;
  const u=lesson.unit,card=lesson.cards[queue[pos]],dark=P.bg===DARK.bg;
  if(!card&&!finished)return null;
  const okBg=dark?'#1F3320':'#E4F1DF',noBg=dark?'#3A211B':'#FBE4DD';
- const animateIn=()=>{enter.setValue(0);Animated.timing(enter,{toValue:1,duration:260,useNativeDriver:true}).start()};
- const advance=()=>{Animated.timing(panel,{toValue:0,duration:160,useNativeDriver:true}).start();setPick(null);setResult(null);
+ const advance=()=>{setPick(null);setResult(null);
   if(pos+1>=queue.length){setFinished(true);return}
-  setPos(pos+1);animateIn()};
+  setPos(pos+1)};
  const check=()=>{if(pick==null)return;const right=card.type==='tf'?pick===card.answer:pick===card.answer;
   setResult(right?'right':'wrong');setStats(x=>right?{...x,right:x.right+1}:{...x,wrong:x.wrong+1});
-  if(!right){Vibration.vibrate(20);setQueue(q=>q.filter(i=>i===queue[pos]).length<2?[...q,queue[pos]]:q)}
-  Animated.spring(panel,{toValue:1,friction:8,useNativeDriver:true}).start()};
+  right?haptic.ok():haptic.no();
+  if(!right){setQueue(q=>q.filter(i=>i===queue[pos]).length<2?[...q,queue[pos]]:q)}};
  const finish=()=>{const accuracy=stats.right+stats.wrong?Math.round(stats.right/(stats.right+stats.wrong)*100):100;
   up(o=>({lessons:{...(o.lessons||{}),[lesson.id]:{done:true,best:Math.max(accuracy,((o.lessons||{})[lesson.id]||{}).best||0),at:Date.now()}},days:withToday(o.days)}));close()};
  const isQuiz=card&&card.type!=='read';
@@ -470,21 +480,21 @@ function LessonPlayer({lessonId,close}){
    <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:18,paddingBottom:8}}>
     <Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={close} hitSlop={10} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><Ic n="close" s={28} c={P.mut}/></Pressable>
     <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:queue.length,now:pos}} style={{flex:1,height:16,borderRadius:8,backgroundColor:P.line,overflow:'hidden'}}>
-     <Animated.View style={{height:16,borderRadius:8,backgroundColor:u.color,width:bar.interpolate({inputRange:[0,1],outputRange:['0%','100%']})}}>
+     <A.View style={{height:16,borderRadius:8,backgroundColor:u.color,width:`${queue.length?(finished?1:pos/queue.length)*100:0}%`,transitionProperty:'width',transitionDuration:'320ms',transitionTimingFunction:EASE_IN_OUT}}>
       <View style={{position:'absolute',left:8,right:8,top:4,height:4,borderRadius:2,backgroundColor:'#FFFFFF55'}}/>
-     </Animated.View>
+     </A.View>
     </View>
    </View>
    <ScrollView contentContainerStyle={{padding:22,paddingBottom:180}} showsVerticalScrollIndicator={false}>
-    <Animated.View style={{opacity:enter,transform:[{translateY:enter.interpolate({inputRange:[0,1],outputRange:[18,0]})}]}}>
-     {card.type==='read'?<ReadCard card={card} unit={u}/>:<QuizCard card={card} unit={u} pick={pick} setPick={result?()=>{}:setPick} result={result}/>}
-    </Animated.View>
+    <A.View key={`${pos}-${queue[pos]}`} style={enter(reduced,260,16)}>
+     {card.type==='read'?<ReadCard card={card} unit={u}/>:<QuizCard card={card} unit={u} pick={pick} setPick={result?()=>{}:v=>{if(v!==pick)haptic.select();setPick(v)}} result={result}/>}
+    </A.View>
    </ScrollView>
    <View style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:20,paddingTop:14,paddingBottom:18+ins.bottom,borderTopWidth:1,borderColor:P.line,backgroundColor:P.bg}}>
     {isQuiz?<Chunky label={pick==null?'Choose an answer to check':'Check answer'} disabled={pick==null} onPress={check} color={pick==null?P.line:u.color} edge={pick==null?P.line:u.edge} style={{minHeight:54}}><T style={{color:pick==null?P.mut:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CHECK</T></Chunky>
     :<Chunky label="Continue" onPress={advance} color={u.color} edge={u.edge} style={{minHeight:54}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>}
    </View>
-   {result&&<Animated.View accessibilityLiveRegion="polite" style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:20,paddingTop:18,paddingBottom:18+ins.bottom,backgroundColor:result==='right'?okBg:noBg,borderTopLeftRadius:24,borderTopRightRadius:24,transform:[{translateY:panel.interpolate({inputRange:[0,1],outputRange:[260,0]})}]}}>
+   {result&&<A.View accessibilityLiveRegion="polite" style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:20,paddingTop:18,paddingBottom:18+ins.bottom,backgroundColor:result==='right'?okBg:noBg,borderTopLeftRadius:24,borderTopRightRadius:24,...(reduced?{animationName:fadeKF,animationDuration:'180ms',animationFillMode:'both'}:{animationName:{from:{transform:[{translateY:'100%'}]},to:{transform:[{translateY:0}]}},animationDuration:'300ms',animationTimingFunction:EASE_SHEET,animationFillMode:'both'})}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
      <View style={{width:36,height:36,borderRadius:18,backgroundColor:result==='right'?OK_GREEN:NO_RED,alignItems:'center',justifyContent:'center'}}><Ic n={result==='right'?'checkmark':'refresh'} s={20} c="#fff"/></View>
      <T style={{fontSize:20,fontWeight:'800',color:result==='right'?OK_GREEN:NO_RED}}>{result==='right'?['Well done!','That’s right!','Masha’Allah!'][pos%3]:'Not quite'}</T>
@@ -492,7 +502,7 @@ function LessonPlayer({lessonId,close}){
     {result==='wrong'&&<T style={{fontSize:15,fontWeight:'700',marginTop:10,color:dark?'#F2C6BA':NO_EDGE}}>Answer: {answerText}</T>}
     <T style={{fontSize:15,lineHeight:22,marginTop:6,color:dark?'#E9E2DA':'#3B302A'}}>{card.why}{result==='wrong'?' You’ll see this one again.':''}</T>
     <Chunky label="Continue" onPress={advance} color={result==='right'?OK_GREEN:NO_RED} edge={result==='right'?OK_EDGE:NO_EDGE} style={{minHeight:54,marginTop:16}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>
-   </Animated.View>}
+   </A.View>}
    </>}
   </View>
  </Modal>
@@ -536,36 +546,36 @@ function QuizCard({card,unit,pick,setPick,result}){
 }
 
 function FinishScreen({unit,lesson,accuracy,mins,streak,unitDone,onDone}){
- const{P}=useContext(Ctx),ins=useSafeAreaInsets(),pop=useRef(new Animated.Value(0)).current,spin=useRef(new Animated.Value(0)).current;
- useEffect(()=>{Animated.spring(pop,{toValue:1,friction:4,tension:60,useNativeDriver:true}).start();Animated.loop(Animated.timing(spin,{toValue:1,duration:18000,useNativeDriver:true})).start()},[pop,spin]);
+ const{P}=useContext(Ctx),ins=useSafeAreaInsets(),reduced=useReducedMotion();
+ useEffect(()=>{haptic.ok()},[]);
  const line=accuracy===100?'Every answer right. Masha’Allah!':accuracy>=70?'Lovely work. Keep going at your own pace.':'Every step counts. Review it any time.';
  return<View style={{flex:1,paddingHorizontal:22,paddingBottom:18+ins.bottom}}>
   <View style={{flex:1,alignItems:'center',justifyContent:'center'}}>
    <View style={{width:210,height:210,alignItems:'center',justifyContent:'center'}}>
-    <Animated.View style={{position:'absolute',transform:[{rotate:spin.interpolate({inputRange:[0,1],outputRange:['0deg','360deg']})}]}}><Star8 size={210} color={unit.color} opacity={.14}/></Animated.View>
-    <Animated.View style={{width:120,height:120,borderRadius:60,backgroundColor:unit.color,borderBottomWidth:8,borderColor:unit.edge,alignItems:'center',justifyContent:'center',transform:[{scale:pop}]}}><Ic n={unitDone?'trophy':'star'} s={56} c="#fff"/></Animated.View>
+    <A.View style={{position:'absolute',...(reduced?null:{animationName:{from:{transform:[{rotate:'0deg'}]},to:{transform:[{rotate:'360deg'}]}},animationDuration:'24000ms',animationIterationCount:'infinite',animationTimingFunction:'linear'})}}><Star8 size={210} color={unit.color} opacity={.14}/></A.View>
+    <A.View style={{width:120,height:120,borderRadius:60,backgroundColor:unit.color,borderBottomWidth:8,borderColor:unit.edge,alignItems:'center',justifyContent:'center',...(reduced?{animationName:fadeKF,animationDuration:'200ms',animationFillMode:'both'}:{animationName:{from:{opacity:0,transform:[{scale:.9}]},'60%':{opacity:1,transform:[{scale:1.06}]},to:{opacity:1,transform:[{scale:1}]}},animationDuration:'520ms',animationTimingFunction:EASE_OUT,animationFillMode:'both'})}}><Ic n={unitDone?'trophy':'star'} s={56} c="#fff"/></A.View>
    </View>
-   <T serif style={{fontSize:34,lineHeight:40,marginTop:6,textAlign:'center'}}>{unitDone?'Unit complete!':'Lesson complete!'}</T>
-   <M style={{fontSize:16,lineHeight:23,textAlign:'center',marginTop:6,paddingHorizontal:10}}>{unitDone?`You finished “${unit.title}”. `:`“${lesson.title}” is done. `}{line}</M>
-   <View style={{flexDirection:'row',gap:10,marginTop:24,alignSelf:'stretch'}}>
+   <A.View style={[{alignItems:'center'},enter(reduced,300,10,180)]}><T serif style={{fontSize:34,lineHeight:40,marginTop:6,textAlign:'center'}}>{unitDone?'Unit complete!':'Lesson complete!'}</T>
+   <M style={{fontSize:16,lineHeight:23,textAlign:'center',marginTop:6,paddingHorizontal:10}}>{unitDone?`You finished “${unit.title}”. `:`“${lesson.title}” is done. `}{line}</M></A.View>
+   <A.View style={[{flexDirection:'row',gap:10,marginTop:24,alignSelf:'stretch'},enter(reduced,300,10,280)]}>
     {[['Accuracy',`${accuracy}%`,'checkmark-done',OK_GREEN],['Time',`${mins} min`,'time','#2E5A78'],['In a row',`${streak} ${streak===1?'day':'days'}`,'sunny','#D98A1E']].map(([k,v,ic,c])=><View key={k} style={{flex:1,borderRadius:18,borderWidth:2,borderColor:c,overflow:'hidden',backgroundColor:P.card}}>
      <View style={{backgroundColor:c,paddingVertical:5,alignItems:'center'}}><T style={{color:'#fff',fontSize:12,fontWeight:'800',letterSpacing:.4}}>{k.toUpperCase()}</T></View>
      <View style={{paddingVertical:12,alignItems:'center',flexDirection:'row',justifyContent:'center',gap:5}}><Ic n={ic} s={17} c={c}/><T style={{fontSize:17,fontWeight:'800',color:c}}>{v}</T></View>
     </View>)}
-   </View>
+   </A.View>
   </View>
   <Chunky label="Continue" onPress={onDone} color={unit.color} edge={unit.edge} style={{minHeight:54}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>
  </View>
 }
 
 function Celebrate({info,close}){
- const{P,s,now}=useContext(Ctx),scale=useRef(new Animated.Value(.6)).current;
- useEffect(()=>{if(info){scale.setValue(.6);Animated.spring(scale,{toValue:1,friction:4,useNativeDriver:true}).start()}},[info,scale]);
+ const{P,s,now}=useContext(Ctx),reduced=useReducedMotion();
+ useEffect(()=>{if(info)haptic.ok()},[info]);
  if(!info)return null;
  const streak=streakOf(s.days,now);
  return<Sheet open={!!info} onClose={close}>
   <View style={{alignItems:'center',paddingTop:8}}>
-   <Animated.View style={{width:96,height:96,borderRadius:48,backgroundColor:info.color,borderBottomWidth:6,borderColor:info.edge,alignItems:'center',justifyContent:'center',transform:[{scale}]}}><Ic n="star" s={46} c="#fff"/></Animated.View>
+   <A.View style={{width:96,height:96,borderRadius:48,backgroundColor:info.color,borderBottomWidth:6,borderColor:info.edge,alignItems:'center',justifyContent:'center',...(reduced?null:{animationName:{from:{opacity:0,transform:[{scale:.9}]},'60%':{opacity:1,transform:[{scale:1.06}]},to:{opacity:1,transform:[{scale:1}]}},animationDuration:'480ms',animationDelay:'160ms',animationTimingFunction:EASE_OUT,animationFillMode:'both'})}}><Ic n="star" s={46} c="#fff"/></A.View>
    <T serif style={{fontSize:28,lineHeight:34,marginTop:16,textAlign:'center'}}>Practice complete</T>
    <M style={{fontSize:15,lineHeight:21,textAlign:'center',marginTop:4,paddingHorizontal:12}}>You finished “{info.title}”. May Allah make it easy for you.</M>
   </View>
@@ -638,12 +648,12 @@ function StoryPoster({story,onOpen}){
 }
 
 function StoryViewer({story,close}){
- const{up}=useContext(Ctx),ins=useSafeAreaInsets(),[page,setPage]=useState(0),fade=useRef(new Animated.Value(1)).current;
+ const{up}=useContext(Ctx),ins=useSafeAreaInsets(),[page,setPage]=useState(0),reduced=useReducedMotion();
  useEffect(()=>{setPage(0)},[story&&story.id]);
  if(!story)return null;
  const total=story.pages.length+1,last=page===total-1;
  const go=d=>{const n=page+d;if(n<0)return;if(n>=total){up(o=>({storiesRead:(o.storiesRead||[]).includes(story.id)?o.storiesRead:[...(o.storiesRead||[]),story.id]}));close();return}
-  fade.setValue(0);setPage(n);Animated.timing(fade,{toValue:1,duration:280,useNativeDriver:true}).start();if(n===total-1)up(o=>({storiesRead:(o.storiesRead||[]).includes(story.id)?o.storiesRead:[...(o.storiesRead||[]),story.id]}))};
+  setPage(n);if(n===total-1)up(o=>({storiesRead:(o.storiesRead||[]).includes(story.id)?o.storiesRead:[...(o.storiesRead||[]),story.id]}))};
  return<Modal visible animationType="fade" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#120D0A'}}>
    <Image source={story.image} accessible={false} style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
@@ -662,7 +672,7 @@ function StoryViewer({story,close}){
     <Pressable accessibilityRole="button" accessibilityLabel="Previous page" onPress={()=>go(-1)} style={{flex:1}}/>
     <Pressable accessibilityRole="button" accessibilityLabel={last?'Finish story':'Next page'} onPress={()=>go(1)} style={{flex:2}}/>
    </View>
-   <Animated.View pointerEvents="box-none" style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:24,paddingBottom:ins.bottom+28,opacity:fade,transform:[{translateY:fade.interpolate({inputRange:[0,1],outputRange:[14,0]})}]}}>
+   <A.View key={page} pointerEvents="box-none" style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:24,paddingBottom:ins.bottom+28,...enter(reduced,280,14)}}>
     {last?<>
      <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:10}}><Star8 size={20} color="#D98A1E"/><T style={{color:'#F2C98A',fontSize:14,fontWeight:'700'}}>Reflection</T></View>
      <T serif style={{color:'#fff',fontSize:25,lineHeight:34}}>{story.reflection}</T>
@@ -674,7 +684,7 @@ function StoryViewer({story,close}){
      <T serif style={{color:'#fff',fontSize:26,lineHeight:36,textShadowColor:'rgba(0,0,0,.45)',textShadowRadius:8}}>{story.pages[page]}</T>
      <T style={{color:'#FFFFFFB3',fontSize:13,marginTop:18}}>Tap to continue · {page+1} of {story.pages.length}</T>
     </>}
-   </Animated.View>
+   </A.View>
   </View>
  </Modal>
 }
@@ -744,7 +754,7 @@ function Quran(){
 
 /* ---------- Duas ---------- */
 function DuaCard({d,first}){
- const{P,s,up}=useContext(Ctx),[open,setOpen]=useState(false),saved=(s.savedDuas||[]).includes(d.id),color=d.cat==='Heart'?'#7A3E57':'#8A5A1C';
+ const{P,s,up}=useContext(Ctx),reduced=useReducedMotion(),[open,setOpen]=useState(false),saved=(s.savedDuas||[]).includes(d.id),color=d.cat==='Heart'?'#7A3E57':'#8A5A1C';
  return<View style={{borderTopWidth:first?0:1,borderColor:P.line}}>
   <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:14,paddingHorizontal:14}}>
    <View style={{width:40,height:40,borderRadius:13,backgroundColor:tint(color,.12),alignItems:'center',justifyContent:'center'}}><Ic n={d.icon} s={19} c={color}/></View>
@@ -752,7 +762,7 @@ function DuaCard({d,first}){
    {saved&&!open&&<Ic n="heart" s={15} c="#B5482F"/>}
    <Ic n={open?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
   </Pressable>
-  {open&&<View style={{paddingHorizontal:16,paddingBottom:16}}>
+  {open&&<A.View style={[{paddingHorizontal:16,paddingBottom:16},enter(reduced,220,6)]}>
    <T style={{fontFamily:ARABIC_FONT,fontSize:26,lineHeight:46,textAlign:'right',writingDirection:'rtl'}}>{d.ar}</T>
    <T serif style={{fontStyle:'italic',fontSize:15,lineHeight:22,color:color,marginTop:8}}>{d.tr}</T>
    <T style={{fontSize:16,lineHeight:24,marginTop:6}}>{d.en}</T>
@@ -761,7 +771,7 @@ function DuaCard({d,first}){
     <Pressable accessibilityRole="button" accessibilityLabel={`Listen to ${d.title}`} onPress={()=>{Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:40,paddingHorizontal:16,borderRadius:99,backgroundColor:tint(color,.12)}}><Ic n="volume-high-outline" s={16} c={color}/><T style={{fontSize:14,fontWeight:'600',color}}>Listen</T></Pressable>
     <Pressable accessibilityRole="button" accessibilityLabel={saved?`Remove ${d.title} from saved`:`Save ${d.title}`} onPress={()=>up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:40,paddingHorizontal:16,borderRadius:99,backgroundColor:saved?tint('#B5482F',.12):P.soft}}><Ic n={saved?'heart':'heart-outline'} s={16} c={saved?'#B5482F':P.mut}/><T style={{fontSize:14,fontWeight:'600',color:saved?'#B5482F':P.ink}}>{saved?'Saved':'Save'}</T></Pressable>
    </View>
-  </View>}
+  </A.View>}
  </View>
 }
 
@@ -783,7 +793,7 @@ function Duas(){
    </View>
   </View>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:24,paddingBottom:2}}>
-   {[['All'],['Daily'],['Heart'],['Saved']].map(([c])=>{const on=cat===c;return<Pressable key={c} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>setCat(c)} style={{flexDirection:'row',alignItems:'center',minHeight:40,paddingHorizontal:16,borderRadius:99,borderWidth:1,borderColor:on?P.clay:P.line,backgroundColor:on?P.clay:P.card}}><T style={{fontSize:14,fontWeight:'600',color:on?'#fff':P.ink}}>{c}{c==='Saved'&&saved.length?` · ${saved.length}`:''}</T></Pressable>})}
+   {[['All'],['Daily'],['Heart'],['Saved']].map(([c])=>{const on=cat===c;return<Pressable key={c} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setCat(c)}} style={{flexDirection:'row',alignItems:'center',minHeight:40,paddingHorizontal:16,borderRadius:99,borderWidth:1,borderColor:on?P.clay:P.line,backgroundColor:on?P.clay:P.card}}><T style={{fontSize:14,fontWeight:'600',color:on?'#fff':P.ink}}>{c}{c==='Saved'&&saved.length?` · ${saved.length}`:''}</T></Pressable>})}
   </ScrollView>
   {list.length?<Card style={{padding:0,marginTop:14,borderRadius:22,overflow:'hidden'}}>{list.map((d,i)=><DuaCard key={d.id} d={d} first={!i}/>)}</Card>:<View style={{alignItems:'center',paddingVertical:30}}><Ic n="heart-outline" s={28} c={P.mut}/><M style={{fontSize:15,marginTop:8,textAlign:'center'}}>Tap the heart on any dua to keep it here.</M></View>}
   <M style={{fontSize:12,lineHeight:18,textAlign:'center',marginTop:20,marginBottom:8,paddingHorizontal:16}}>You can make duʿāʾ in any language. These are the words the Prophet ﷺ taught, if you’d like to learn them.</M>
@@ -857,7 +867,7 @@ function Community(){
   </View>}
 
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:22}}>
-   {['All','Sisters','Brothers','Online'].map(x=>{const on=f===x,a=AUD[x==='All'?'Everyone':x];return<Pressable key={x} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>setF(x)} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:42,paddingHorizontal:16,borderRadius:99,borderWidth:2,borderColor:on?a.c:P.line,backgroundColor:on?a.c:P.card}}>
+   {['All','Sisters','Brothers','Online'].map(x=>{const on=f===x,a=AUD[x==='All'?'Everyone':x];return<Pressable key={x} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>{haptic.select();setF(x)}} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:42,paddingHorizontal:16,borderRadius:99,borderWidth:2,borderColor:on?a.c:P.line,backgroundColor:on?a.c:P.card}}>
     <Ic n={x==='All'?'apps-outline':a.ic+'-outline'} s={15} c={on?'#fff':a.c}/><T style={{fontSize:14,fontWeight:'600',color:on?'#fff':P.ink}}>{x}</T>
    </Pressable>})}
   </ScrollView>
@@ -867,7 +877,7 @@ function Community(){
    {day&&<Pressable accessibilityRole="button" onPress={()=>setDay(null)} style={{minHeight:40,justifyContent:'center'}}><T style={{fontSize:14,fontWeight:'600',color:P.clay}}>Show all days</T></Pressable>}
   </View>
   <View style={{flexDirection:'row',justifyContent:'space-between'}}>
-   {week.map(d=>{const k=dayKey(d),on=day===k,has=events.some(e=>dayKey(e.d)===k&&okAud(e.aud));return<Pressable key={k} accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric'})}${has?', has events':''}`} onPress={()=>setDay(on?null:k)} style={{width:44,paddingVertical:10,borderRadius:16,alignItems:'center',backgroundColor:on?P.clay:P.card,borderWidth:1,borderColor:on?P.clay:P.line}}>
+   {week.map(d=>{const k=dayKey(d),on=day===k,has=events.some(e=>dayKey(e.d)===k&&okAud(e.aud));return<Pressable key={k} accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric'})}${has?', has events':''}`} onPress={()=>{haptic.select();setDay(on?null:k)}} style={{width:44,paddingVertical:10,borderRadius:16,alignItems:'center',backgroundColor:on?P.clay:P.card,borderWidth:1,borderColor:on?P.clay:P.line}}>
     <T style={{fontSize:12,fontWeight:'600',color:on?'#FFFFFFCC':P.mut}}>{d.toLocaleDateString('en-GB',{weekday:'narrow'})}</T>
     <T style={{fontSize:18,fontWeight:'800',marginTop:2,color:on?'#fff':P.ink}}>{d.getDate()}</T>
     <View style={{width:6,height:6,borderRadius:3,marginTop:4,backgroundColor:has?(on?'#fff':'#D98A1E'):'transparent'}}/>
@@ -971,7 +981,7 @@ function Questions({embedded}){
     <Field P={P} value={search} onChangeText={setSearch} placeholder="Search questions" returnKeyType="search" style={{flex:1,borderWidth:0,paddingHorizontal:0,backgroundColor:'transparent'}}/>
    </View>
    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{paddingVertical:14}}>
-    {['All',...QUESTION_CATEGORIES].map(item=><Chip key={item} label={item} on={category===item} onPress={()=>setCategory(item)}/>)}
+    {['All',...QUESTION_CATEGORIES].map(item=><Chip key={item} label={item} on={category===item} onPress={()=>{haptic.select();setCategory(item)}}/>)}
    </ScrollView>
    {!supabaseConfigured?<Card style={{marginTop:0,backgroundColor:P.soft}}><T style={{fontWeight:'600',marginBottom:4}}>Connect your questions community</T><M style={{lineHeight:18}}>Add your Supabase project URL and public key to a local .env file, then follow the setup steps in README.md.</M></Card>:loadError?<Card style={{marginTop:0}}><T style={{color:P.clay,fontWeight:'600'}}>Questions couldn’t load</T><M style={{lineHeight:18,marginTop:5}}>{loadError}</M><Pressable accessibilityRole="button" onPress={()=>setReload(value=>value+1)} style={{alignSelf:'flex-start',marginTop:10}}><T style={{color:P.clay,fontWeight:'600'}}>Try again</T></Pressable></Card>:loading?<M style={{textAlign:'center',paddingVertical:24}}>Loading questions…</M>:<>
     {featured&&<View style={{marginTop:3}}><Label>Featured</Label>{questionCard(featured,true)}</View>}
@@ -1016,7 +1026,7 @@ function QuestionForm({open,close}){
     <M style={{textAlign:'right',marginTop:-9}}>{question.length}/500</M>
     <M>Choose a topic</M>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:7}}>
-     {QUESTION_CATEGORIES.map(item=><Chip key={item} label={item} on={category===item} onPress={()=>setCategory(item)}/>)}
+     {QUESTION_CATEGORIES.map(item=><Chip key={item} label={item} on={category===item} onPress={()=>{haptic.select();setCategory(item)}}/>)}
     </ScrollView>
     <Field P={P} value={displayName} onChangeText={setDisplayName} placeholder="Name (optional)" maxLength={40}/>
     {error!==''&&<M accessibilityRole="alert" style={{color:P.clay,lineHeight:18}}>{error}</M>}
