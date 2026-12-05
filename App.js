@@ -315,8 +315,7 @@ function Home(){
   <H1 style={{fontSize:27,lineHeight:32,marginTop:5}}>Welcome home.</H1>
   <Pressable accessibilityRole="button" accessibilityLabel={`${next.n} at ${fmt(next.t)}, in ${dur(next.t-now)}`} onPress={()=>setTab('prayer')} style={{flexDirection:'row',alignItems:'center',gap:6,alignSelf:'flex-start',marginTop:19,paddingVertical:7,paddingHorizontal:11,borderRadius:99,borderWidth:1,borderColor:P.line,backgroundColor:P.card}}><Ic n="moon-outline" s={15} c={P.clay}/><T style={{fontWeight:'500',fontSize:11}}>{next.n} · {fmt(next.t)}</T><M style={{fontSize:11}}>{`in ${dur(next.t-now)}`}</M></Pressable>
   <Pressable accessibilityRole="button" accessibilityLabel={target?`${midway?'Continue':'Start'} ${target.title}`:'Review your path'} onPress={()=>{haptic.tap();target?openLesson(target.id):openLearn('path')}}><Card style={{marginTop:16.5,paddingVertical:19,paddingHorizontal:18,shadowColor:'#000',shadowOpacity:.1,shadowRadius:14,shadowOffset:{width:0,height:8},elevation:3}}>
-   <View style={{flexDirection:'row',alignItems:'center',gap:14}}>
-    {target&&<View style={{width:42,height:42,borderRadius:14,backgroundColor:tint(target.unit.color,P.isDark?.32:.12),alignItems:'center',justifyContent:'center'}}><Ic n={(target.icon||target.unit.icon)+(String(target.icon||'').endsWith('-outline')?'':'-outline')} s={20} c={P.isDark?mixHex(target.unit.color,'#FFFFFF',.55):target.unit.color}/></View>}
+   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
     <View style={{flex:1}}>
      <T raw style={{fontSize:11,fontWeight:'600',letterSpacing:.8,color:P.clay}}>{!target?'ALL DONE':midway?'CONTINUE':doneCount===0?'START HERE':'UP NEXT'}</T>
      <T serif numberOfLines={1} style={{fontSize:16,lineHeight:21,marginTop:2}}>{target?rich(target.title):'Review any lesson'}</T>
