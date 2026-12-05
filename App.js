@@ -12,7 +12,7 @@ import {Amiri_400Regular,Amiri_700Bold} from '@expo-google-fonts/amiri';
 import {Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold} from '@expo-google-fonts/inter';
 import Svg,{Circle,G as SG,Path,Text as SText,Defs,LinearGradient as SLinear,RadialGradient as SRadial,Stop,Rect} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
-import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
+import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA,WUDHU_ARTICLE} from './lib/core';
 import {COURSE} from './lib/learning';
 import {STORIES,DUAS,ayahOfDay,duaForNow} from './lib/content';
 import {VIDEO_SHELVES,courseLessons,courseSections,ytThumb,ytWatch,ytEmbed,ytList} from './lib/videos';
@@ -256,7 +256,7 @@ function App(){
   for(let i=0;i<4;i++){const t=times(new Date(Date.now()+i*864e5),s.loc.lat,s.loc.lng);for(const p of ORDER)if(t[p]>new Date())await Notifications.scheduleNotificationAsync({content:{title:`${p} time`,body:`It’s time for ${p} prayer.`},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:t[p]}})}}catch(e){}})()},[s&&s.rem,s&&Math.round(s.loc.lat*10),s&&Math.round(s.loc.lng*10)]);
  if(!s)return null;
  const c={P,s,up,now,locate,setTab,openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet,learnView,setLearnView,openLearn:v=>{setLearnView(v);setTab('learn')},openLesson:id=>{const l=findLesson(id);if(!l)return;if(l.kind==='guide'){const st=pst(s.loc,new Date(now)),steps=(G[l.guide]||{steps:[]}).steps.length,at=s.done.includes(l.guide)?0:Math.min(s.prog[l.guide]||0,Math.max(steps-1,0));setGuide({id:l.guide,pn:(st.cur||st.next).n,i:at})}else setLessonId(id)}};
- const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length){const first=!s.done.includes(guide.id);up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id],prog:{...o.prog,[guide.id]:g.steps.length},days:withToday(o.days)}));setGuide(null);const gl=FLAT.find(l=>l.guide===guide.id);if(first&&gl)setCelebrate({title:gl.title,color:gl.unit.color,edge:gl.unit.edge});return}
+ const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length||d===Infinity){const first=!s.done.includes(guide.id);up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id],prog:{...o.prog,[guide.id]:g.steps.length},days:withToday(o.days)}));setGuide(null);const gl=FLAT.find(l=>l.guide===guide.id);if(first&&gl)setCelebrate({title:gl.title,color:gl.unit.color,edge:gl.unit.edge});return}
   if(d>0)up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,guide.i+1)},days:withToday(o.days)}));setGuide({...guide,i:n})};
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
  const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
@@ -1577,6 +1577,100 @@ function GuideIllustration({index}){
  </View>
 }
 
+/* ---------- Wudhu: one continuous article ----------
+   Reads top to bottom like a magazine piece: a photo hero, an intro, each wash as a numbered
+   section with its photo, then the dua after wudhu and what breaks it. Text never sits on a photo. */
+const WUDHU_COLORS={
+ light:{bg:'#F7F3EC',card:'#FFFFFF',ink:'#2A211C',body:'#3D332D',mut:'#7A6E66',line:'#E6DDD0',accent:'#6F2E22',tint:'#F1E6DC',button:'#2A211C',buttonText:'#FFFFFF'},
+ dark:{bg:'#17130F',card:'#221C17',ink:'#F3EDE6',body:'#DED5CC',mut:'#A69A90',line:'#352C25',accent:'#E0A48E',tint:'#2B211B',button:'#F3EDE6',buttonText:'#17130F'}
+};
+function WudhuArticle({start,finish,close}){
+ const{P,up,openGuide}=useContext(Ctx),ins=useSafeAreaInsets(),{width:winW}=useWindowDimensions();
+ const c=P.isDark?WUDHU_COLORS.dark:WUDHU_COLORS.light,g=G.wudhu,W=WUDHU_ARTICLE;
+ const sv=useRef(null),tops=useRef([]),seen=useRef(start||0),jumped=useRef(false);
+ const sy=useSharedValue(0),total=useSharedValue(1);
+ const barH=ins.top+56,colW=Math.min(winW,600);
+ const onScroll=e=>{const{contentOffset:{y},contentSize:{height},layoutMeasurement:{height:vh}}=e.nativeEvent;sy.value=y;total.value=Math.max(1,height-vh);
+  // Count a section as read once its heading has scrolled past the middle of the screen.
+  let k=-1;tops.current.forEach((t,i)=>{if(t!=null&&t<y+vh*.5)k=i});
+  if(k+1>seen.current){seen.current=k+1;const n=Math.min(k+1,g.steps.length-1);up(o=>({prog:{...o.prog,wudhu:Math.max(o.prog.wudhu||0,n)}}))}};
+ const place=(i,y)=>{tops.current[i]=y;if(!jumped.current&&start>0&&i===start){jumped.current=true;requestAnimationFrame(()=>sv.current&&sv.current.scrollTo({y:Math.max(0,y-barH-8),animated:false}))}};
+ const barStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[0,60],[0,1],Extrapolation.CLAMP)}));
+ const titleStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[180,240],[0,1],Extrapolation.CLAMP)}));
+ const progStyle=useAnimatedStyle(()=>({width:`${Math.min(100,Math.max(0,sy.value/total.value*100))}%`}));
+ const speak=t=>Speech.speak(t,{language:'ar-SA',rate:.7});
+ const Body=({children,style})=><T style={[{fontSize:16,lineHeight:26,color:c.body},style]}>{children}</T>;
+ const Photo=({i,ratio=4/3,style})=><View style={[{width:'100%',aspectRatio:ratio,borderRadius:22,overflow:'hidden',backgroundColor:c.tint},style]}><Image source={WUDHU_IMAGES[i]} accessibilityLabel={`${g.steps[i].t} illustration`} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></View>;
+ const Arabic=({ar,tr,en,src,url})=><View style={{marginTop:18,padding:20,borderRadius:22,backgroundColor:c.card,borderWidth:1,borderColor:c.line}}>
+  <Pressable accessibilityRole="button" accessibilityLabel="Hear the Arabic" onPress={()=>speak(ar)} hitSlop={10} style={{alignSelf:'flex-end'}}><Ic n="volume-high-outline" s={17} c={c.mut}/></Pressable>
+  <T style={{fontFamily:ARABIC_FONT,fontSize:ar.length>60?25:32,lineHeight:ar.length>60?48:58,textAlign:'center',writingDirection:'rtl',color:c.ink}}>{ar}</T>
+  <T style={{fontSize:14,lineHeight:21,fontWeight:'500',textAlign:'center',marginTop:6,color:c.accent}}>{tr}</T>
+  <T style={{fontSize:13,lineHeight:20,textAlign:'center',marginTop:4,color:c.mut}}>{en}</T>
+  {src&&<Pressable accessibilityRole="link" onPress={()=>Linking.openURL(url).catch(()=>{})} style={{alignSelf:'center',marginTop:12,flexDirection:'row',alignItems:'center',gap:5}}><T style={{fontSize:12,color:c.mut,textDecorationLine:'underline'}}>{src}</T><Ic n="open-outline" s={12} c={c.mut}/></Pressable>}
+ </View>;
+ const Meta=({n,label})=><View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n={n} s={15} c={c.accent}/><T style={{fontSize:13,color:c.mut}}>{label}</T></View>;
+ return<Modal visible animationType="slide" onRequestClose={close}><View style={{flex:1,backgroundColor:c.bg}}>
+  <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
+  <ScrollView ref={sv} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{paddingTop:barH,paddingBottom:ins.bottom+36}}>
+   <View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:22}}>
+    {/* Hero */}
+    <Photo i={0} ratio={colW<420?1.05:4/3} style={{marginTop:4}}/>
+    <T style={{fontSize:11,fontWeight:'600',letterSpacing:1.6,color:c.accent,marginTop:24}}>PURIFICATION</T>
+    <T serif style={{fontSize:36,lineHeight:42,color:c.ink,marginTop:6}}>How to make wudhu</T>
+    <T serif style={{fontSize:18,lineHeight:28,fontStyle:'italic',color:c.body,marginTop:10}}>{W.intro}</T>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:18,marginTop:18,paddingVertical:14,borderTopWidth:1,borderBottomWidth:1,borderColor:c.line}}>
+     <Meta n="list-outline" label={`${g.steps.length} steps`}/><Meta n="time-outline" label={`About ${g.min} min`}/><Meta n="water-outline" label="Clean water"/>
+    </View>
+    <T serif style={{fontSize:22,lineHeight:28,color:c.ink,marginTop:28}}>When you need it</T>
+    <Body style={{marginTop:8}}>{W.when}</Body>
+    <View style={{flexDirection:'row',gap:12,marginTop:20,padding:16,borderRadius:18,backgroundColor:c.tint}}>
+     <Ic n="information-circle-outline" s={20} c={c.accent}/><T style={{flex:1,fontSize:14,lineHeight:22,color:c.body}}>{rich(W.note)}</T>
+    </View>
+    {/* The steps */}
+    {g.steps.map((st,i)=><View key={st.t} onLayout={e=>place(i,e.nativeEvent.layout.y+barH)} style={{marginTop:i?44:40}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+      <View style={{width:32,height:32,borderRadius:16,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:14,fontWeight:'700',color:c.bg}}>{i+1}</T></View>
+      <T serif style={{flex:1,fontSize:24,lineHeight:30,color:c.ink}}>{st.t}</T>
+      {st.x>0&&<View style={{paddingHorizontal:10,paddingVertical:4,borderRadius:99,borderWidth:1,borderColor:c.line}}><T style={{fontSize:12,fontWeight:'600',color:c.mut}}>{st.x===1?'Once':`${st.x}×`}</T></View>}
+     </View>
+     {i>0&&<Photo i={i} style={{marginTop:16}}/>}
+     <Body style={{marginTop:14}}>{st.d}</Body>
+     {st.more&&<T style={{fontSize:14,lineHeight:22,color:c.mut,marginTop:8}}>{st.more}</T>}
+     {st.ar&&<Arabic {...st}/>}
+    </View>)}
+    {/* After */}
+    <View style={{height:1,backgroundColor:c.line,marginTop:44}}/>
+    <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:32}}>{W.after.t}</T>
+    <Body style={{marginTop:8}}>{rich(W.after.d)}</Body>
+    <Arabic {...W.after}/>
+    <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:40}}>What breaks wudhu</T>
+    <Body style={{marginTop:8}}>Your wudhu lasts until one of these happens. Then you make it again before your next prayer.</Body>
+    <View style={{marginTop:14,borderRadius:20,backgroundColor:c.card,borderWidth:1,borderColor:c.line,paddingHorizontal:16}}>
+     {W.breaks.map((b,k)=><View key={b} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:14,borderTopWidth:k?1:0,borderColor:c.line}}><View style={{width:6,height:6,borderRadius:3,backgroundColor:c.accent}}/><T style={{fontSize:15,color:c.ink}}>{b}</T></View>)}
+    </View>
+    <T style={{fontSize:14,lineHeight:22,color:c.mut,marginTop:12}}>{W.breaksNote}</T>
+    {/* Finish */}
+    <View style={{marginTop:40,padding:22,borderRadius:24,backgroundColor:c.tint,alignItems:'center'}}>
+     <Ic n="water-outline" s={26} c={c.accent}/>
+     <T serif style={{fontSize:22,lineHeight:28,color:c.ink,marginTop:8,textAlign:'center'}}>You’re ready to pray</T>
+     <T style={{fontSize:14,lineHeight:21,color:c.mut,marginTop:6,textAlign:'center'}}>Take your time. With a little practice, the whole thing takes about three minutes.</T>
+     <Pressable accessibilityRole="button" onPress={finish} style={{alignSelf:'stretch',marginTop:18,height:52,borderRadius:99,backgroundColor:c.button,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8}}><T style={{fontSize:15,fontWeight:'600',color:c.buttonText}}>I’ve read the guide</T><Ic n="checkmark" s={17} c={c.buttonText}/></Pressable>
+     <Pressable accessibilityRole="button" onPress={()=>{finish();setTimeout(()=>openGuide('salah'),350)}} style={{marginTop:12,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:6}}><T style={{fontSize:14,fontWeight:'600',color:c.accent}}>Continue to the prayer guide</T><Ic n="arrow-forward" s={15} c={c.accent}/></Pressable>
+    </View>
+   </View>
+  </ScrollView>
+  {/* Top bar: transparent over the hero, fills in with the page colour as you scroll. */}
+  <View pointerEvents="box-none" style={{position:'absolute',top:0,left:0,right:0,height:barH,paddingTop:ins.top,justifyContent:'center'}}>
+   <A.View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{backgroundColor:c.bg,borderBottomWidth:1,borderColor:c.line},barStyle]}/>
+   <View pointerEvents="box-none" style={{flexDirection:'row',alignItems:'center',paddingHorizontal:16,width:'100%',maxWidth:600,alignSelf:'center'}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close wudhu guide" onPress={close} style={{width:38,height:38,borderRadius:19,backgroundColor:c.card,borderWidth:1,borderColor:c.line,alignItems:'center',justifyContent:'center'}}><Ic n="close" s={18} c={c.ink}/></Pressable>
+    <A.View pointerEvents="none" style={[{flex:1,alignItems:'center',marginRight:38},titleStyle]}><T serif style={{fontSize:16,color:c.ink}}>How to make wudhu</T></A.View>
+   </View>
+   <A.View pointerEvents="none" style={[{position:'absolute',left:0,bottom:0,height:2,backgroundColor:c.accent},progStyle]}/>
+  </View>
+ </View></Modal>
+}
+
 /* ---------- Guide (full-screen lesson) ---------- */
 function GuideView({guide,gs,jump,close}){
  const{P}=useContext(Ctx),i=useSafeAreaInsets();
@@ -1584,6 +1678,7 @@ function GuideView({guide,gs,jump,close}){
  useEffect(()=>{setVerseIndex(0);setStepsOpen(false)},[guide&&guide.id,guide&&guide.i]);
  if(!guide)return null;
  const g=G[guide.id],last=guide.i===g.steps.length-1;
+ if(guide.id==='wudhu')return<WudhuArticle start={guide.i} finish={()=>gs(Infinity)} close={close}/>;
  if(guide.id==='salah'){
   const st=g.steps[guide.i],verse=guide.i===2?FATIHA[verseIndex]:null;
   const recitation=verse||st;
