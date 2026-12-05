@@ -253,7 +253,7 @@ function App(){
   if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('default',{name:'Adhan reminders',importance:Notifications.AndroidImportance.HIGH});
   for(let i=0;i<4;i++){const t=times(new Date(Date.now()+i*864e5),s.loc.lat,s.loc.lng);for(const p of ORDER)if(t[p]>new Date())await Notifications.scheduleNotificationAsync({content:{title:`${p} time`,body:`It’s time for ${p} prayer.`},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:t[p]}})}}catch(e){}})()},[s&&s.rem,s&&Math.round(s.loc.lat*10),s&&Math.round(s.loc.lng*10)]);
  if(!s)return null;
- const c={P,s,up,now,locate,setTab,openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet,learnView,setLearnView,openLearn:v=>{setLearnView(v);setTab('learn')},openLesson:id=>{const l=findLesson(id);if(!l)return;if(l.kind==='guide'){const st=pst(s.loc,new Date(now));setGuide({id:l.guide,pn:(st.cur||st.next).n,i:0})}else setLessonId(id)}};
+ const c={P,s,up,now,locate,setTab,replayIntro:()=>setOnboard(true),openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet,learnView,setLearnView,openLearn:v=>{setLearnView(v);setTab('learn')},openLesson:id=>{const l=findLesson(id);if(!l)return;if(l.kind==='guide'){const st=pst(s.loc,new Date(now));setGuide({id:l.guide,pn:(st.cur||st.next).n,i:0})}else setLessonId(id)}};
  const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length){const first=!s.done.includes(guide.id);up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id],prog:{...o.prog,[guide.id]:g.steps.length},days:withToday(o.days)}));setGuide(null);const gl=FLAT.find(l=>l.guide===guide.id);if(first&&gl)setCelebrate({title:gl.title,color:gl.unit.color,edge:gl.unit.edge});return}
   if(d>0)up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,guide.i+1)},days:withToday(o.days)}));setGuide({...guide,i:n})};
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
@@ -284,13 +284,22 @@ function ThemeToggle(){
  </Pressable>
 }
 
+/* Replays the onboarding flow; handy for previewing it again. */
+function ReplayIntro(){
+ const{P,replayIntro}=useContext(Ctx);
+ return<Pressable accessibilityRole="button" accessibilityLabel="Replay the welcome intro" hitSlop={6} onPress={()=>{haptic.tap();replayIntro()}}
+  style={[{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+  <Ic n="refresh-outline" s={15} c={P.ink}/>
+ </Pressable>
+}
+
 function Home(){
  const{P,s,up,now,setTab,openGuide,setSheet,openLearn}=useContext(Ctx),{next}=pst(s.loc,new Date(now));
  const m=MODS.filter(x=>!s.done.includes(x))[0],g=G[m||'salah'],day=Math.floor((now-s.first)/864e5)+1,ps=s.prog[m]||0,q=QUOTES[(day-1)%QUOTES.length];
  const idx=(s.done.includes('shahada')?1:0)+(s.done.includes('wudhu')&&s.done.includes('salah')?1:0)+(s.done.includes('words')?1:0);
  const path=[['Shahada','sparkles-outline'],['Essentials','hand-wash-outline'],['Living','home-outline'],['Deeper','book-outline']];
  return<View style={{paddingTop:9,marginHorizontal:2}}>
-  <View style={{flexDirection:'row',justifyContent:'space-between'}}><Pressable onPress={()=>setSheet('name')}><T style={{color:P.clay,fontWeight:'500',fontSize:11}}>Peace be with you{s.name?`, ${s.name}`:''}</T></Pressable><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Label>Day {day}</Label><ThemeToggle/></View></View>
+  <View style={{flexDirection:'row',justifyContent:'space-between'}}><Pressable onPress={()=>setSheet('name')}><T style={{color:P.clay,fontWeight:'500',fontSize:11}}>Peace be with you{s.name?`, ${s.name}`:''}</T></Pressable><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Label>Day {day}</Label><ReplayIntro/><ThemeToggle/></View></View>
   <H1 style={{fontSize:27,lineHeight:32,marginTop:5}}>Welcome home.</H1>
   <Pressable accessibilityRole="button" accessibilityLabel={`${next.n} at ${fmt(next.t)}, in ${dur(next.t-now)}`} onPress={()=>setTab('prayer')} style={{flexDirection:'row',alignItems:'center',gap:6,alignSelf:'flex-start',marginTop:19,paddingVertical:7,paddingHorizontal:11,borderRadius:99,borderWidth:1,borderColor:P.line,backgroundColor:P.card}}><Ic n="moon-outline" s={15} c={P.clay}/><T style={{fontWeight:'500',fontSize:11}}>{next.n} · {fmt(next.t)}</T><M style={{fontSize:11}}>{`in ${dur(next.t-now)}`}</M></Pressable>
   <Pressable onPress={()=>openGuide(m||'salah')}><Card style={{marginTop:16.5,paddingVertical:19,paddingHorizontal:18,shadowColor:'#000',shadowOpacity:.1,shadowRadius:14,shadowOffset:{width:0,height:8},elevation:3}}>
