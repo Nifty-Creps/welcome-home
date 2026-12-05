@@ -9,7 +9,7 @@ import A,{FadeIn,useReducedMotion,ReducedMotionConfig,ReduceMotion} from 'react-
 import * as Haptics from 'expo-haptics';
 import {useFonts,Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic} from '@expo-google-fonts/lora';
 import {Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold} from '@expo-google-fonts/inter';
-import Svg,{Circle,G as SG,Path,Text as SText} from 'react-native-svg';
+import Svg,{Circle,G as SG,Path,Text as SText,Defs,LinearGradient as SLinear,RadialGradient as SRadial,Stop,Rect} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
 import {COURSE} from './lib/learning';
@@ -137,6 +137,50 @@ function SalahPositionImage({source,label,style,colors,repeat,onPress}){
   :<View accessible accessibilityLabel={label} style={style}>{contents}</View>
 }
 
+
+/* ---------- Sky scene: a calm landscape at the top of each tab, inspired by Calm.
+   The sky follows the prayer day, and the nearest hill is the page colour, so content never sits on the picture. */
+const SKY={
+ night:{sky:['#0B1230','#1E2A55','#3E4675'],far:'#2C3563',mid:'#454C7A',body:'moon',bx:300,by:70,dark:true},
+ dawn:{sky:['#26345F','#8A78A3','#F1B49B'],far:'#6D6491',mid:'#A98597',body:'sun',sun:'#FFD9B8',bx:110,by:150,dark:true},
+ morning:{sky:['#79AEDD','#B4D3EC','#EEF3F2'],far:'#9DB6CC',mid:'#BAC8CF',body:'sun',sun:'#FFF6DC',bx:120,by:95},
+ day:{sky:['#5E9BD3','#9CC5E6','#E6F0F2'],far:'#8FAAC4',mid:'#B1C1CA',body:'sun',sun:'#FFFBEA',bx:210,by:55},
+ afternoon:{sky:['#7AA2C6','#C2D2DA','#F2E2C6'],far:'#9DAAB6',mid:'#C4BBA8',body:'sun',sun:'#FFEFC8',bx:290,by:100},
+ golden:{sky:['#4A5B86','#D08A62','#F6C27A'],far:'#7A6A82',mid:'#B08670',body:'sun',sun:'#FFE2A6',bx:300,by:140,dark:true},
+ dusk:{sky:['#2A2350','#9A4F62','#EE9A5E'],far:'#58426A',mid:'#8E5966',body:'sun',sun:'#FFC28A',bx:270,by:150,dark:true},
+};
+const skyPhase=(loc,now)=>{const st=pst(loc,now),n=st.cur&&st.cur.n;if(!st.cur)return'morning';if(n==='Isha')return'night';if(n==='Fajr')return'dawn';if(n==='Maghrib')return'dusk';if(n==='Asr')return st.T.Maghrib-now<45*6e4?'golden':'afternoon';return'day'};
+const RIDGES={
+ home:[[[40,120,1.1],[150,85,.9],[270,130,1.2],[370,95,1]],[[0,70,.7],[120,95,.8],[230,60,.6],[340,90,.8]]],
+ prayer:[[[70,110,1],[200,140,1.3],[330,100,1]],[[20,80,.7],[150,60,.6],[280,95,.8],[400,70,.7]]],
+ learn:[[[30,90,.9],[130,145,1.4],[250,100,1],[360,125,1.2]],[[80,70,.7],[200,90,.8],[320,65,.6]]],
+ community:[[[60,95,.9],[180,120,1.1],[310,105,1]],[[0,60,.6],[110,80,.7],[240,70,.6],[370,85,.7]]],
+};
+const ridgePath=(peaks,base,W=400,H=300)=>{let d=`M0 ${H} L0 ${base}`;for(let x=0;x<=W;x+=8){let h=0;for(const[c,ht,sl]of peaks)h=Math.max(h,ht-Math.abs(x-c)*sl);h+=Math.sin(x*.21+base)*2.4+Math.sin(x*.07+1)*3.2+Math.sin(x*.53+base*.3)*1.1;d+=` L${x} ${(base-Math.max(0,h)).toFixed(1)}`}return d+` L${W} ${H} Z`};
+const STARS=Array.from({length:34},(_,i)=>[(i*97)%400,(i*53)%150+6,((i*31)%10)/10]);
+function Scene({tab,height}){
+ const{P,s,now}=useContext(Ctx),ph=SKY[skyPhase(s.loc,new Date(now))],r=RIDGES[tab]||RIDGES.home,H=300;
+ return<View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,height}}>
+  <Svg width="100%" height="100%" viewBox={`0 0 400 ${H}`} preserveAspectRatio="xMidYMax slice">
+   <Defs>
+    <SLinear id="sky" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={ph.sky[0]}/><Stop offset=".55" stopColor={ph.sky[1]}/><Stop offset="1" stopColor={ph.sky[2]}/></SLinear>
+    <SRadial id="glow" cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor={ph.body==='moon'?'#E9ECFF':ph.sun} stopOpacity=".55"/><Stop offset="1" stopColor={ph.body==='moon'?'#E9ECFF':ph.sun} stopOpacity="0"/></SRadial>
+    <SLinear id="far" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={ph.far}/><Stop offset="1" stopColor={ph.sky[2]} stopOpacity=".9"/></SLinear>
+    <SLinear id="mid" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={ph.mid}/><Stop offset="1" stopColor={P.bg}/></SLinear>
+    <SLinear id="near" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={P.bg} stopOpacity=".86"/><Stop offset=".35" stopColor={P.bg}/></SLinear>
+   </Defs>
+   <Rect x="0" y="0" width="400" height={H} fill="url(#sky)"/>
+   {ph.body==='moon'&&STARS.map(([x,y,o],i)=><Circle key={i} cx={x} cy={y} r={o>.6?1.3:.8} fill="#fff" opacity={.35+o*.5}/>)}
+   <Circle cx={ph.bx} cy={ph.by} r={ph.body==='moon'?46:70} fill="url(#glow)"/>
+   {ph.body==='moon'?<SG><Circle cx={ph.bx} cy={ph.by} r={15} fill="#F4F1E6"/><Circle cx={ph.bx+7} cy={ph.by-4} r={13} fill={ph.sky[0]}/></SG>:<Circle cx={ph.bx} cy={ph.by} r={ph.by>150?20:16} fill={ph.sun}/>}
+   <Path d={ridgePath(r[1].map(([c,h,k])=>[(c+170)%420,h*.8,k*.9]),178)} fill={ph.far} opacity=".35"/>
+   <Path d={ridgePath(r[0],200)} fill="url(#far)"/>
+   <Path d={ridgePath(r[1],236)} fill="url(#mid)"/>
+   <Path d={`M0 ${H} L0 262 C 90 246, 160 268, 230 256 S 350 246, 400 258 L400 ${H} Z`} fill="url(#near)"/>
+  </Svg>
+ </View>
+}
+
 /* ---------- app ---------- */
 export default function Root(){const[fontsReady]=useFonts({Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic,Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold});if(!fontsReady)return null;return<SafeAreaProvider><ReducedMotionConfig mode={ReduceMotion.System}/><App/></SafeAreaProvider>}
 function App(){
@@ -163,8 +207,8 @@ function App(){
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
  const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
  const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['community','Community']];const askOpen=tab==='learn'&&learnView==='questions';
- return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark?'light-content':'dark-content'}/>
-  <ScrollView contentContainerStyle={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+22,paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><V/></ScrollView>
+ return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark||SKY[skyPhase(s.loc,new Date(now))].dark?'light-content':'dark-content'}/>
+  <ScrollView contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><Scene tab={tab} height={ins.top+250}/><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+206}}><V/></View></ScrollView>
   <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,...(Platform.OS==='web'?{backgroundColor:dark?'rgba(26,22,19,.86)':'rgba(247,245,241,.86)',backdropFilter:'saturate(180%) blur(18px)'}:null)}}>
    {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':t[0]==='learn'?'book-open':'users';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<View style={{width:22,height:22}}><Feather name="moon" size={22} color={color}/><Feather name="plus" size={9} color={color} style={{position:'absolute',top:-2,right:-3}}/></View>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
   {askOpen&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
