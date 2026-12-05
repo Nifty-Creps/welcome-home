@@ -254,7 +254,7 @@ function App(){
   if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('default',{name:'Adhan reminders',importance:Notifications.AndroidImportance.HIGH});
   for(let i=0;i<4;i++){const t=times(new Date(Date.now()+i*864e5),s.loc.lat,s.loc.lng);for(const p of ORDER)if(t[p]>new Date())await Notifications.scheduleNotificationAsync({content:{title:`${p} time`,body:`It’s time for ${p} prayer.`},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:t[p]}})}}catch(e){}})()},[s&&s.rem,s&&Math.round(s.loc.lat*10),s&&Math.round(s.loc.lng*10)]);
  if(!s)return null;
- const c={P,s,up,now,locate,setTab,openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet,learnView,setLearnView,openLearn:v=>{setLearnView(v);setTab('learn')},openLesson:id=>{const l=findLesson(id);if(!l)return;if(l.kind==='guide'){const st=pst(s.loc,new Date(now));setGuide({id:l.guide,pn:(st.cur||st.next).n,i:0})}else setLessonId(id)}};
+ const c={P,s,up,now,locate,setTab,openGuide:(id,pn,i=0)=>setGuide({id,pn,i}),setSheet,learnView,setLearnView,openLearn:v=>{setLearnView(v);setTab('learn')},openLesson:id=>{const l=findLesson(id);if(!l)return;if(l.kind==='guide'){const st=pst(s.loc,new Date(now)),steps=(G[l.guide]||{steps:[]}).steps.length,at=s.done.includes(l.guide)?0:Math.min(s.prog[l.guide]||0,Math.max(steps-1,0));setGuide({id:l.guide,pn:(st.cur||st.next).n,i:at})}else setLessonId(id)}};
  const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length){const first=!s.done.includes(guide.id);up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id],prog:{...o.prog,[guide.id]:g.steps.length},days:withToday(o.days)}));setGuide(null);const gl=FLAT.find(l=>l.guide===guide.id);if(first&&gl)setCelebrate({title:gl.title,color:gl.unit.color,edge:gl.unit.edge});return}
   if(d>0)up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,guide.i+1)},days:withToday(o.days)}));setGuide({...guide,i:n})};
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
@@ -297,20 +297,33 @@ function ThemeToggle(){
 }
 
 function Home(){
- const{P,s,up,now,setTab,openGuide,setSheet,openLearn}=useContext(Ctx),{next}=pst(s.loc,new Date(now));
- const m=MODS.filter(x=>!s.done.includes(x))[0],g=G[m||'salah'],day=Math.floor((now-s.first)/864e5)+1,ps=s.prog[m]||0,q=QUOTES[(day-1)%QUOTES.length];
- const idx=(s.done.includes('shahada')?1:0)+(s.done.includes('wudhu')&&s.done.includes('salah')?1:0)+(s.done.includes('words')?1:0);
- const path=[['Shahada','sparkles-outline'],['Essentials','hand-wash-outline'],['Living','home-outline'],['Deeper','book-outline']];
+ const{P,s,up,now,setTab,openGuide,setSheet,openLearn,openLesson}=useContext(Ctx),{next}=pst(s.loc,new Date(now));
+ const day=Math.floor((now-s.first)/864e5)+1;
+ /* Progress comes from the Learn path: the next lesson not yet done, or the one left half-way. */
+ const doneCount=FLAT.filter(l=>lessonDone(l,s)).length,cur=FLAT.find(l=>!lessonDone(l,s));
+ const resL=s.resume&&findLesson(s.resume.id),res=resL&&resL.kind==='lesson'&&!lessonDone(resL,s)&&lessonOpen(resL,s)?s.resume:null;
+ const target=res?resL:cur,gs=target&&target.kind==='guide'?((G[target.guide]||{}).steps||[]).length:0,gp=target&&target.kind==='guide'?Math.min(s.prog[target.guide]||0,gs):0;
+ const midway=!!res||(target&&target.kind==='guide'&&gp>0);
+ const segN=!target?1:res?target.cards.length:target.kind==='guide'?gs:target.unit.lessons.length;
+ const segF=!target?1:res?res.pos:target.kind==='guide'?gp:target.unit.lessons.filter(l=>lessonDone(l,s)).length;
+ const curUi=target?target.ui:COURSE.length-1,start=Math.max(0,Math.min(curUi-1,COURSE.length-4)),units=COURSE.slice(start,start+4);
+ const unitState=u=>{const ls=FLAT.filter(l=>l.unit===u);return ls.every(l=>lessonDone(l,s))?'done':ls.some(l=>lessonOpen(l,s))?'open':'locked'};
+ const openUnit=u=>{const ls=FLAT.filter(l=>l.unit===u),n=ls.find(l=>!lessonDone(l,s)&&lessonOpen(l,s));haptic.tap();if(n)openLesson(n.id);else openLearn('path')};
  return<View style={{paddingTop:9,marginHorizontal:2}}>
   <View style={{flexDirection:'row',justifyContent:'space-between'}}><Pressable onPress={()=>setSheet('name')}><T style={{color:P.clay,fontWeight:'500',fontSize:11}}>Peace be with you{s.name?`, ${s.name}`:''}</T></Pressable><View style={{flexDirection:'row',alignItems:'center',gap:12}}><Label>Day {day}</Label><ThemeToggle/></View></View>
   <H1 style={{fontSize:27,lineHeight:32,marginTop:5}}>Welcome home.</H1>
   <Pressable accessibilityRole="button" accessibilityLabel={`${next.n} at ${fmt(next.t)}, in ${dur(next.t-now)}`} onPress={()=>setTab('prayer')} style={{flexDirection:'row',alignItems:'center',gap:6,alignSelf:'flex-start',marginTop:19,paddingVertical:7,paddingHorizontal:11,borderRadius:99,borderWidth:1,borderColor:P.line,backgroundColor:P.card}}><Ic n="moon-outline" s={15} c={P.clay}/><T style={{fontWeight:'500',fontSize:11}}>{next.n} · {fmt(next.t)}</T><M style={{fontSize:11}}>{`in ${dur(next.t-now)}`}</M></Pressable>
-  <Pressable onPress={()=>openGuide(m||'salah')}><Card style={{marginTop:16.5,paddingVertical:19,paddingHorizontal:18,shadowColor:'#000',shadowOpacity:.1,shadowRadius:14,shadowOffset:{width:0,height:8},elevation:3}}>
+  <Pressable accessibilityRole="button" accessibilityLabel={target?`${midway?'Continue':'Start'} ${target.title}`:'Review your path'} onPress={()=>{haptic.tap();target?openLesson(target.id):openLearn('path')}}><Card style={{marginTop:16.5,paddingVertical:18,paddingHorizontal:18,shadowColor:'#000',shadowOpacity:.1,shadowRadius:14,shadowOffset:{width:0,height:8},elevation:3}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-    <View style={{flex:1}}><T serif style={{fontSize:15}}>{m?g.title:'Review any step'}</T><M>Today · {g.min} min</M></View>
-    <View style={{width:36,height:36,borderRadius:18,backgroundColor:P.clay,alignItems:'center',justifyContent:'center'}}><Ic n="arrow-forward-outline" s={16} c="#fff"/></View></View><Segs n={g.steps.length} f={ps}/></Card></Pressable>
-  <View style={{flexDirection:'row',justifyContent:'space-between',marginTop:32}}><Label>Your path</Label><M>Step {Math.min(idx+1,4)} of 4</M></View>
-  <View style={{flexDirection:'row',marginTop:12,position:'relative'}}><View pointerEvents="none" style={{position:'absolute',top:20,left:'12.5%',right:'12.5%',height:1,backgroundColor:P.line}}/>{path.map((p,i)=><Pressable key={i} accessibilityRole="button" accessibilityLabel={`Open ${p[0]}`} onPress={()=>openGuide(['shahada','wudhu','salah','words'][i])} style={{flex:1,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:20,borderWidth:i===idx?1.2:0,borderColor:i===idx&&P===LIGHT?'#AA7A6B':P.line,backgroundColor:P.bg,alignItems:'center',justifyContent:'center',marginBottom:5}}>{i<idx?<Ic n="checkmark" s={16} c={P.clay}/>:p[1]==='hand-wash-outline'?<MaterialCommunityIcons name={p[1]} size={18} color={i===idx?P.clay:P.mut}/>:<Ic n={p[1]} s={16} c={i===idx?P.clay:P.mut}/>}</View><M style={{fontSize:10,color:i===idx?P.ink:P.mut,textAlign:'center'}}>{p[0]}</M></Pressable>)}</View>
+    {target&&<View style={{width:44,height:44,borderRadius:14,backgroundColor:target.unit.color,borderBottomWidth:3,borderColor:target.unit.edge,alignItems:'center',justifyContent:'center'}}><Ionicons name={target.icon||target.unit.icon} size={20} color="#fff"/></View>}
+    <View style={{flex:1}}>
+     <T raw style={{fontSize:11,fontWeight:'700',letterSpacing:1,color:P.clay}}>{!target?'PATH COMPLETE':midway?'PICK UP WHERE YOU LEFT OFF':(doneCount===0?'START HERE · ':'UP NEXT · ')+target.unit.title.toUpperCase()}</T>
+     <T serif numberOfLines={2} style={{fontSize:17,lineHeight:22,marginTop:3}}>{target?rich(target.title):'You’ve finished every lesson'}</T>
+     <M style={{marginTop:2}}>{target?(res?`Card ${res.pos+1} of ${target.cards.length} · ${target.unit.title}`:target.kind==='guide'&&gp>0?`Step ${gp+1} of ${gs} · ${target.unit.title}`:`Lesson ${target.li+1} of ${target.unit.lessons.length} · ${target.min} min`):'Review any lesson, any time'}</M>
+    </View>
+    <View style={{width:36,height:36,borderRadius:18,backgroundColor:P.clay,alignItems:'center',justifyContent:'center'}}><Ic n={midway?'play':'arrow-forward-outline'} s={16} c="#fff"/></View></View><Segs n={Math.max(segN,1)} f={segF}/></Card></Pressable>
+  <View style={{flexDirection:'row',justifyContent:'space-between',marginTop:32}}><Label>Your path</Label><M>{doneCount} of {FLAT.length} lessons</M></View>
+  <View style={{flexDirection:'row',marginTop:12,position:'relative'}}><View pointerEvents="none" style={{position:'absolute',top:20,left:'12.5%',right:'12.5%',height:1,backgroundColor:P.line}}/>{units.map(u=>{const st=unitState(u),here=u===(target&&target.unit);return<Pressable key={u.id} accessibilityRole="button" accessibilityLabel={`${u.title}, ${st==='done'?'complete':st==='locked'?'not started':'in progress'}`} onPress={()=>openUnit(u)} style={{flex:1,alignItems:'center'}}><View style={{width:40,height:40,borderRadius:20,borderWidth:here?1.5:st==='done'?0:1,borderColor:here?P.clay:P.line,backgroundColor:st==='done'?P.clay:P.bg,alignItems:'center',justifyContent:'center',marginBottom:5}}>{st==='done'?<Ionicons name="checkmark" size={18} color="#fff"/>:<Ic n={u.icon+'-outline'} s={16} c={here?P.clay:P.mut}/>}</View><M numberOfLines={2} style={{fontSize:10,lineHeight:13,color:here?P.ink:P.mut,textAlign:'center',paddingHorizontal:2}}>{u.title}</M></Pressable>})}</View>
   <View style={{flexDirection:'row',gap:10,marginTop:27}}>
    {[
     {icon:'chatbubble-outline',title:'Ask anything',subtitle:'Privately',onPress:()=>openLearn('questions')},
@@ -768,10 +781,12 @@ function LessonPlayer({lessonId,close}){
  const lesson=lessonId?findLesson(lessonId):null;
  const[queue,setQueue]=useState([]),[pos,setPos]=useState(0),[pick,setPick]=useState(null),[result,setResult]=useState(null),[stats,setStats]=useState({right:0,wrong:0}),[finished,setFinished]=useState(false),[started,setStarted]=useState(false),[startedAt,setStartedAt]=useState(Date.now());
  const reduced=useReducedMotion();
- useEffect(()=>{if(lesson&&lesson.kind==='lesson'){setQueue(lesson.cards.map((_,i)=>i));setPos(0);setPick(null);setResult(null);setStats({right:0,wrong:0});setFinished(false);setStarted(false);setStartedAt(Date.now())}},[lessonId]);
+ useEffect(()=>{if(lesson&&lesson.kind==='lesson'){const r=s.resume&&s.resume.id===lesson.id&&s.resume.pos<lesson.cards.length?s.resume.pos:0;setQueue(lesson.cards.map((_,i)=>i));setPos(r);setPick(null);setResult(null);setStats({right:0,wrong:0});setFinished(false);setStarted(r>0);setStartedAt(Date.now())}},[lessonId]);
  useEffect(()=>()=>Speech.stop(),[]);
  if(!lesson||lesson.kind!=='lesson')return null;
  const u=lesson.unit,card=lesson.cards[queue[pos]],dark=!!P.isDark,accent=accentOf(u,dark);
+ /* Leaving mid-lesson remembers the card, so Home can offer to pick up from there. */
+ const leave=()=>{Speech.stop();if(started&&!finished&&queue[pos]>0)up({resume:{id:lesson.id,pos:queue[pos],at:Date.now()}});close()};
  if(!card&&!finished)return null;
  const okBg=dark?'#1C2E1D':'#E6F2E1',noBg=dark?'#35201A':'#FBE6DF',okInk=dark?'#8FD18A':OK_GREEN,noInk=dark?'#F29A85':NO_RED;
  const advance=()=>{setPick(null);setResult(null);Speech.stop();
@@ -782,25 +797,25 @@ function LessonPlayer({lessonId,close}){
   right?haptic.ok():haptic.no();
   if(!right){setQueue(q=>q.filter(i=>i===queue[pos]).length<2?[...q,queue[pos]]:q)}};
  const finish=()=>{const accuracy=stats.right+stats.wrong?Math.round(stats.right/(stats.right+stats.wrong)*100):100;
-  up(o=>({lessons:{...(o.lessons||{}),[lesson.id]:{done:true,best:Math.max(accuracy,((o.lessons||{})[lesson.id]||{}).best||0),at:Date.now()}},days:withToday(o.days)}));close()};
+  up(o=>({lessons:{...(o.lessons||{}),[lesson.id]:{done:true,best:Math.max(accuracy,((o.lessons||{})[lesson.id]||{}).best||0),at:Date.now()}},days:withToday(o.days),resume:o.resume&&o.resume.id===lesson.id?null:o.resume}));close()};
  const isQuiz=card&&card.type!=='read';
  const answerText=card&&(card.type==='tf'?(card.answer?'True':'False'):card.type==='choice'?card.options[card.answer]:'');
  const accuracy=stats.right+stats.wrong?Math.round(stats.right/(stats.right+stats.wrong)*100):100;
  const mins=Math.max(1,Math.round((Date.now()-startedAt)/6e4));
  const unitWillComplete=u.lessons.every(l=>l.id===lesson.id||lessonDone(findLesson(l.id),s));
  const index=u.lessons.findIndex(l=>l.id===lesson.id),total=queue.length,done=finished?total:pos;
- return<Modal visible animationType="slide" onRequestClose={close}>
+ return<Modal visible animationType="slide" onRequestClose={leave}>
   <GlassCtx.Provider value={dark}>
   <View style={{flex:1,backgroundColor:P.shade}}>
    <StatusBar barStyle={dark?'light-content':'dark-content'}/>
    <LessonBackdrop unit={u}/>
    <View style={{flex:1,paddingTop:ins.top+8}}>
    {!started?<>
-    <View style={{paddingHorizontal:14}}><Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={close} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="close" s={22} c={P.ink}/></Pressable></View>
+    <View style={{paddingHorizontal:14}}><Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={leave} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="close" s={22} c={P.ink}/></Pressable></View>
     <LessonIntro lesson={lesson} unit={u} index={index} count={u.lessons.length} cards={lesson.cards} accent={accent} onStart={()=>{setStarted(true);setStartedAt(Date.now())}}/>
    </>:finished?<FinishScreen unit={u} lesson={lesson} accuracy={accuracy} mins={mins} streak={streakOf(withToday(s.days),now)} unitDone={unitWillComplete} onDone={finish}/>:<>
    <View style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:14,paddingBottom:6}}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={close} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="close" s={22} c={P.ink}/></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={leave} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="close" s={22} c={P.ink}/></Pressable>
     <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:total,now:done}} style={{flex:1,flexDirection:'row',gap:4}}>
      {Array.from({length:total},(_,i)=><View key={i} style={{flex:1,height:6,borderRadius:3,backgroundColor:dark?'#FFFFFF22':'#00000014',overflow:'hidden'}}>
       <A.View style={{height:6,borderRadius:3,backgroundColor:accent,width:i<done?'100%':'0%',transitionProperty:'width',transitionDuration:'360ms',transitionTimingFunction:EASE_OUT}}/>
