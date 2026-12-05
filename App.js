@@ -878,6 +878,19 @@ function StoryPoster({story,onOpen}){
  </Pressable>
 }
 
+/* Story photo: one per page when the story has them. Each page fades in over the last and drifts slowly, alternating direction. */
+const DRIFT=[{from:{transform:[{scale:1.06},{translateX:-10}]},to:{transform:[{scale:1.16},{translateX:12}]}},{from:{transform:[{scale:1.16},{translateY:10}]},to:{transform:[{scale:1.06},{translateY:-12}]}}];
+function StoryBackdrop({story,page,reduced}){
+ const imgs=story.images||[story.image],cur=Math.min(page,imgs.length-1),[prev,setPrev]=useState(cur),[top,setTop]=useState(cur);
+ useEffect(()=>{if(cur!==top){setPrev(top);setTop(cur)}},[cur]);
+ const layer=(i,k,fadeIn)=><A.Image key={k} source={imgs[i]} accessible={false} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%',
+  ...(reduced?(fadeIn?{animationName:fadeKF,animationDuration:'300ms',animationFillMode:'both'}:{}):{animationName:fadeIn?[fadeKF,DRIFT[i%2]]:DRIFT[i%2],animationDuration:fadeIn?['900ms','14s']:'14s',animationTimingFunction:fadeIn?[EASE_OUT,'ease-out']:'ease-out',animationFillMode:'both'})}}/>;
+ return<View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
+  {prev!==top&&layer(prev,'p'+prev,false)}
+  {layer(top,'t'+top,true)}
+ </View>
+}
+
 function StoryViewer({story,close}){
  const{up}=useContext(Ctx),ins=useSafeAreaInsets(),[page,setPage]=useState(0),reduced=useReducedMotion();
  useEffect(()=>{setPage(0)},[story&&story.id]);
@@ -887,7 +900,7 @@ function StoryViewer({story,close}){
   setPage(n);if(n===total-1)up(o=>({storiesRead:(o.storiesRead||[]).includes(story.id)?o.storiesRead:[...(o.storiesRead||[]),story.id]}))};
  return<Modal visible animationType="fade" onRequestClose={close}>
   <View style={{flex:1,backgroundColor:'#120D0A'}}>
-   <Image source={story.image} accessible={false} style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
+   <StoryBackdrop story={story} page={page} reduced={reduced}/>
    <View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(14,10,8,.28)'}}/>
    <Scrim height="70%" max={.86}/>
    <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,height:140,transform:[{rotate:'180deg'}]}}><Scrim height="100%" max={.45} steps={24}/></View>
@@ -908,7 +921,7 @@ function StoryViewer({story,close}){
      <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:10}}><Star8 size={20} color="#D98A1E"/><T style={{color:'#F2C98A',fontSize:14,fontWeight:'700'}}>Reflection</T></View>
      <T serif style={{color:'#fff',fontSize:25,lineHeight:34}}>{story.reflection}</T>
      <View style={{flexDirection:'row',gap:10,marginTop:24}}>
-      <Pressable accessibilityRole="button" onPress={()=>{fade.setValue(1);setPage(0)}} style={{flex:1,minHeight:50,borderRadius:99,borderWidth:2,borderColor:'#FFFFFF80',alignItems:'center',justifyContent:'center'}}><T style={{color:'#fff',fontWeight:'700',fontSize:15}}>Read again</T></Pressable>
+      <Pressable accessibilityRole="button" onPress={()=>setPage(0)} style={{flex:1,minHeight:50,borderRadius:99,borderWidth:2,borderColor:'#FFFFFF80',alignItems:'center',justifyContent:'center'}}><T style={{color:'#fff',fontWeight:'700',fontSize:15}}>Read again</T></Pressable>
       <Pressable accessibilityRole="button" onPress={close} style={{flex:1,minHeight:50,borderRadius:99,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><T keep style={{color:'#2A211B',fontWeight:'700',fontSize:15}}>Done</T></Pressable>
      </View>
     </>:<>
