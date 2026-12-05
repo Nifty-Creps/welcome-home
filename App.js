@@ -782,69 +782,130 @@ function Duas(){
  </View>
 }
 
-/* ---------- Community (placeholder content: swap EVENTS/CLASSES for your backend) ---------- */
+/* ---------- Community (sample listings: swap EVENTS/CLASSES for your backend) ---------- */
 const nd=wd=>{const d=new Date(),k=(wd-d.getDay()+7)%7;d.setDate(d.getDate()+(k||7));return d};
+const AUD={Everyone:{c:'#7A3426',e:'#52221A',ic:'people'},Sisters:{c:'#7A3E57',e:'#552A3C',ic:'woman'},Brothers:{c:'#2F5D5A',e:'#1F403E',ic:'man'},Online:{c:'#2E5A78',e:'#1E3D52',ic:'videocam'}};
+const audLabel=a=>a==='Everyone'||a==='Online'?a:`${a} only`;
+
 function Community(){
- const{P,s,up}=useContext(Ctx),[f,setF]=useState('All'),ok=a=>f==='All'||a===f,rs=k=>up(o=>({rsvp:{...o.rsvp,[k]:!o.rsvp[k]}}));
- const ev=[{id:'e1',d:nd(0),aud:'Sisters',t:'Sisters 5K walk',w:'9:30am · Walthamstow Marshes'},{id:'e2',d:nd(2),aud:'Everyone',t:'Café open afternoon',w:'12:00pm–5:00pm · The centre, Leyton'},{id:'e3',d:nd(4),aud:'Online',t:'Qur’an reflection circle',w:'7:30pm · Online'},{id:'e4',d:nd(3),aud:'Brothers',t:'Brothers’ football',w:'8:00pm · Leyton Leisure'}].sort((a,b)=>a.d-b.d).filter(e=>ok(e.aud));
- const cl=[{id:'c1',aud:'Sisters',t:'Beginners Qur’an',w:'Sun · 12:30–1:30pm',m:'Sisters only · 8-week course · £50',book:1},{id:'c2',aud:'Sisters',t:'Tafseer of the Qur’an',w:'Tue · 10:00–11:00am',m:'Sisters only · Free'},{id:'c3',aud:'Brothers',t:'Islam basics',w:'Wed · 7:00–8:00pm',m:'Brothers only · Free'}].filter(c=>ok(c.aud));
- const Tag=({x,accent})=><View style={{backgroundColor:accent?P.soft:P.bg,borderRadius:99,paddingHorizontal:8,paddingVertical:3,marginRight:6}}><T style={{fontSize:9,color:accent?P.clay:P.mut}}>{x}</T></View>;
- const friday=nd(5),audiences=['All','Sisters','Brothers','Online'];
- return<View style={{paddingTop:8,marginHorizontal:2}}>
-  <T serif style={{fontStyle:'italic',color:P.clay,fontSize:17,marginBottom:3}}>Come along.</T>
-  <H1 style={{fontSize:27,lineHeight:32,marginTop:0,marginBottom:17}}>You’re never on your own.</H1>
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,marginBottom:18}}>
-   {audiences.map(x=><Pressable key={x} accessibilityRole="button" accessibilityState={{selected:f===x}} onPress={()=>setF(x)} style={{paddingVertical:7,paddingHorizontal:13,borderRadius:99,borderWidth:1,borderColor:f===x?P.clay:P.mut,backgroundColor:f===x?P.clay:P.bg}}>
-    <T style={{fontSize:11,color:f===x?'#fff':P.ink}}>{x}</T>
-   </Pressable>)}
-  </ScrollView>
-  {f==='All'&&<Card style={{padding:0,overflow:'hidden',marginTop:0,borderRadius:18}}>
-   <View style={{height:220,overflow:'hidden',justifyContent:'flex-start',backgroundColor:P.soft}}>
-    <Image source={require('./assets/community-featured-social-separate-groups-card.jpg')} accessibilityLabel="Women and men sharing tea at separate tables in a welcoming community space" style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
-    <View style={{alignSelf:'flex-start',backgroundColor:P.card,borderRadius:99,paddingVertical:5,paddingHorizontal:10,margin:12}}><T style={{fontSize:9}}>Everyone welcome</T></View>
-   </View>
-   <View style={{padding:14}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:6}}><M style={{fontSize:10}}>{friday.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})} · 7:00pm</M><M style={{fontSize:10}}>·</M><T style={{fontSize:10,color:P.clay}}>Free</T></View>
-    <T serif style={{fontSize:20,marginTop:4,marginBottom:3}}>Friday social & tea</T>
-    <M style={{fontSize:11,lineHeight:17}}>A relaxed evening at the centre in Leyton. Come as you are, stay as long as you like.</M>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:13}}>
-     <View style={{flexDirection:'row',alignItems:'center'}}>
-      {['#9A6E5F','#687F70','#C19A5B'].map(color=><View key={color} style={{width:22,height:22,borderRadius:11,backgroundColor:color,borderWidth:2,borderColor:P.card,marginRight:-6,alignItems:'center',justifyContent:'center'}}><Ic n="person" s={10} c="#fff"/></View>)}
-      <M style={{fontSize:10,marginLeft:12}}>{s.rsvp.fri?25:24} going</M>
+ const{P,s,up,openLearn}=useContext(Ctx),[f,setF]=useState('All'),[day,setDay]=useState(null);
+ const rs=k=>up(o=>({rsvp:{...o.rsvp,[k]:!o.rsvp[k]}}));
+ const friday=nd(5);
+ const events=[
+  {id:'e1',d:nd(0),aud:'Sisters',t:'Sisters 5K walk',time:'9:30am',place:'Walthamstow Marshes',going:12},
+  {id:'e2',d:nd(2),aud:'Everyone',t:'Café open afternoon',time:'12:00–5:00pm',place:'The centre, Leyton',going:31},
+  {id:'e3',d:nd(4),aud:'Online',t:'Qur’an reflection circle',time:'7:30pm',place:'Online',going:18},
+  {id:'e4',d:nd(3),aud:'Brothers',t:'Brothers’ football',time:'8:00pm',place:'Leyton Leisure',going:14}
+ ].sort((a,b)=>a.d-b.d);
+ const classes=[
+  {id:'c1',aud:'Sisters',t:'Beginners Qur’an',when:'Sundays · 12:30–1:30pm',m:'8-week course · £50',icon:'book',book:1},
+  {id:'c2',aud:'Sisters',t:'Tafseer of the Qur’an',when:'Tuesdays · 10:00–11:00am',m:'Free · drop in',icon:'leaf'},
+  {id:'c3',aud:'Brothers',t:'Islam basics',when:'Wednesdays · 7:00–8:00pm',m:'Free · drop in',icon:'school'}
+ ];
+ const okAud=a=>f==='All'||a===f||(f!=='Online'&&a==='Everyone');
+ const shown=events.filter(e=>okAud(e.aud)&&(!day||dayKey(e.d)===day));
+ const week=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
+ const mine=[...events.filter(e=>s.rsvp[e.id]),...(s.rsvp.fri?[{id:'fri',d:friday,t:'Friday social & tea',time:'7:00pm',aud:'Everyone'}]:[])].sort((a,b)=>a.d-b.d);
+ const going=!!s.rsvp.fri;
+ return<View style={{marginHorizontal:2}}>
+  <T serif style={{fontSize:32,lineHeight:38}}>Community</T>
+  <M style={{fontSize:15,marginTop:2}}>You’re never on your own. Come as you are.</M>
+
+  {(f==='All'||f==='Everyone')&&<View style={{marginTop:18,height:400,borderRadius:28,overflow:'hidden',backgroundColor:'#2A211B'}}>
+   <Image source={require('./assets/community-featured-social-separate-groups-card.jpg')} accessibilityLabel="Women and men sharing tea at separate tables in a welcoming community space" style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
+   <Scrim height="72%" rgb="24,16,12" max={.9}/>
+   <View style={{flex:1,padding:20,justifyContent:'space-between'}}>
+    <View style={{flexDirection:'row',gap:8}}>
+     <View style={{backgroundColor:'#D98A1E',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'700'}}>This Friday</T></View>
+     <View style={{backgroundColor:'rgba(255,255,255,.18)',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Everyone welcome · Free</T></View>
+    </View>
+    <View>
+     <T style={{color:'#FFFFFFCC',fontSize:14,fontWeight:'600'}}>{friday.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})} · 7:00pm</T>
+     <T serif style={{color:'#fff',fontSize:34,lineHeight:40,marginTop:4}}>Friday social & tea</T>
+     <T style={{color:'#FFFFFFE0',fontSize:15,lineHeight:22,marginTop:6}}>A relaxed evening at the centre in Leyton. Stay as long as you like.</T>
+     <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16}}>
+      <View style={{flexDirection:'row',alignItems:'center'}}>
+       {['#C98B6F','#7FA08E','#D7AE6A','#8E7AA8'].map((color,i)=><View key={color} style={{width:30,height:30,borderRadius:15,backgroundColor:color,borderWidth:2,borderColor:'#2A211B',marginLeft:i?-9:0,alignItems:'center',justifyContent:'center'}}><Ic n="person" s={14} c="#fff"/></View>)}
+       <T style={{color:'#fff',fontSize:14,fontWeight:'600',marginLeft:10}}>{going?25:24} going</T>
+      </View>
+      <Chunky label={going?'You’re going. Tap to cancel':'I’ll come'} onPress={()=>rs('fri')} color={going?'#3E7B3A':'#fff'} edge={going?'#2B5828':'#CFC6BD'} radius={99} style={{paddingHorizontal:18,minHeight:48,flexDirection:'row',gap:6}}>
+       <Ic n={going?'checkmark-circle':'add-circle-outline'} s={19} c={going?'#fff':'#2A211B'}/><T style={{fontSize:15,fontWeight:'800',color:going?'#fff':'#2A211B'}}>{going?'Going':'I’ll come'}</T>
+      </Chunky>
      </View>
-     <Pressable accessibilityRole="button" onPress={()=>rs('fri')} style={{backgroundColor:P.clay,borderRadius:99,paddingVertical:9,paddingHorizontal:15}}>
-      <T style={{fontSize:10,color:'#fff',fontWeight:'600'}}>{s.rsvp.fri?'You’re going':'I’ll come'}</T>
-     </Pressable>
     </View>
    </View>
-  </Card>}
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:25,marginBottom:4}}>
-   <T serif style={{fontSize:22}}>This month</T>
-   <Pressable accessibilityRole="button" onPress={()=>setF('All')} style={{borderRadius:99,borderWidth:1,borderColor:P.mut,paddingVertical:6,paddingHorizontal:11}}>
-    <T style={{fontSize:9}}>All events</T>
-   </Pressable>
+  </View>}
+
+  {mine.length>0&&<View style={{marginTop:16,borderRadius:22,padding:16,backgroundColor:P.soft,flexDirection:'row',alignItems:'center',gap:12}}>
+   <View style={{width:44,height:44,borderRadius:22,backgroundColor:'#3E7B3A',alignItems:'center',justifyContent:'center'}}><Ic n="calendar" s={20} c="#fff"/></View>
+   <View style={{flex:1}}><T style={{fontSize:13,fontWeight:'700',color:'#3E7B3A'}}>You’re going · {mine.length} {mine.length===1?'event':'events'}</T><T style={{fontSize:16,fontWeight:'700',marginTop:1}}>{mine[0].t}</T><M style={{fontSize:13}}>{mine[0].d.toLocaleDateString('en-GB',{weekday:'long'})} · {mine[0].time}</M></View>
+  </View>}
+
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:22}}>
+   {['All','Sisters','Brothers','Online'].map(x=>{const on=f===x,a=AUD[x==='All'?'Everyone':x];return<Pressable key={x} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>setF(x)} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:42,paddingHorizontal:16,borderRadius:99,borderWidth:2,borderColor:on?a.c:P.line,backgroundColor:on?a.c:P.card}}>
+    <Ic n={x==='All'?'apps-outline':a.ic+'-outline'} s={15} c={on?'#fff':a.c}/><T style={{fontSize:14,fontWeight:'600',color:on?'#fff':P.ink}}>{x}</T>
+   </Pressable>})}
+  </ScrollView>
+
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:26,marginBottom:12}}>
+   <T style={{fontSize:20,fontWeight:'700'}}>This week</T>
+   {day&&<Pressable accessibilityRole="button" onPress={()=>setDay(null)} style={{minHeight:40,justifyContent:'center'}}><T style={{fontSize:14,fontWeight:'600',color:P.clay}}>Show all days</T></Pressable>}
   </View>
-  {ev.map(e=><Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`${s.rsvp[e.id]?'You’re going to':'RSVP to'} ${e.t}`} onPress={()=>rs(e.id)}>
-   <Card style={{padding:0,marginTop:8,borderRadius:14,flexDirection:'row',alignItems:'stretch',overflow:'hidden'}}>
-    <View style={{width:60,backgroundColor:P.clay,alignItems:'center',justifyContent:'center',paddingVertical:7}}>
-     <T style={{color:'#fff',fontSize:9,fontWeight:'600'}}>{e.d.toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase()}</T>
-     <T serif style={{color:'#fff',fontSize:22,lineHeight:25}}>{String(e.d.getDate()).padStart(2,'0')}</T>
-     <T style={{color:'#ffffffcc',fontSize:9}}>{e.d.toLocaleDateString('en-GB',{month:'short'}).toUpperCase()}</T>
+  <View style={{flexDirection:'row',justifyContent:'space-between'}}>
+   {week.map(d=>{const k=dayKey(d),on=day===k,has=events.some(e=>dayKey(e.d)===k&&okAud(e.aud));return<Pressable key={k} accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric'})}${has?', has events':''}`} onPress={()=>setDay(on?null:k)} style={{width:44,paddingVertical:10,borderRadius:16,alignItems:'center',backgroundColor:on?P.clay:P.card,borderWidth:1,borderColor:on?P.clay:P.line}}>
+    <T style={{fontSize:12,fontWeight:'600',color:on?'#FFFFFFCC':P.mut}}>{d.toLocaleDateString('en-GB',{weekday:'narrow'})}</T>
+    <T style={{fontSize:18,fontWeight:'800',marginTop:2,color:on?'#fff':P.ink}}>{d.getDate()}</T>
+    <View style={{width:6,height:6,borderRadius:3,marginTop:4,backgroundColor:has?(on?'#fff':'#D98A1E'):'transparent'}}/>
+   </Pressable>})}
+  </View>
+
+  {shown.length?shown.map(e=>{const a=AUD[e.aud],on=!!s.rsvp[e.id];return<View key={e.id} style={{marginTop:12,borderRadius:22,backgroundColor:P.card,borderWidth:1,borderColor:P.line,flexDirection:'row',overflow:'hidden'}}>
+   <View style={{width:72,backgroundColor:a.c,alignItems:'center',justifyContent:'center',paddingVertical:14}}>
+    <T style={{color:'#FFFFFFCC',fontSize:12,fontWeight:'700'}}>{e.d.toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase()}</T>
+    <T serif style={{color:'#fff',fontSize:30,lineHeight:34}}>{e.d.getDate()}</T>
+    <T style={{color:'#FFFFFFCC',fontSize:12,fontWeight:'600'}}>{e.d.toLocaleDateString('en-GB',{month:'short'})}</T>
+   </View>
+   <View style={{flex:1,padding:14}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n={a.ic} s={13} c={a.c}/><T style={{fontSize:12,fontWeight:'700',color:a.c}}>{audLabel(e.aud)}</T><T style={{fontSize:12,color:P.mut}}>· Free</T></View>
+    <T style={{fontSize:17,fontWeight:'700',marginTop:4}}>{e.t}</T>
+    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:4}}><Ic n="time-outline" s={14} c={P.mut}/><M style={{fontSize:13}}>{e.time}</M></View>
+    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:2}}><Ic n={e.aud==='Online'?'globe-outline':'location-outline'} s={14} c={P.mut}/><M style={{fontSize:13,flex:1}} numberOfLines={1}>{e.place}</M></View>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10}}>
+     <M style={{fontSize:13}}>{e.going+(on?1:0)} going</M>
+     <Pressable accessibilityRole="button" accessibilityLabel={on?`Cancel going to ${e.t}`:`Join ${e.t}`} onPress={()=>rs(e.id)} style={{flexDirection:'row',alignItems:'center',gap:5,minHeight:40,paddingHorizontal:14,borderRadius:99,backgroundColor:on?'#3E7B3A':tint(a.c,.12)}}><Ic n={on?'checkmark':'add'} s={16} c={on?'#fff':a.c}/><T style={{fontSize:14,fontWeight:'700',color:on?'#fff':a.c}}>{on?'Going':'Join'}</T></Pressable>
     </View>
-    <View style={{flex:1,paddingHorizontal:12,paddingVertical:10,justifyContent:'center'}}>
-     <View style={{flexDirection:'row',alignItems:'center',marginBottom:4}}><Tag x={e.aud==='Everyone'||e.aud==='Online'?e.aud:`${e.aud} only`}/><Tag x="Free" accent/></View>
-     <T serif style={{fontSize:14}}>{e.t}</T><M style={{fontSize:10,marginTop:2}}>{e.w}</M>
-     {s.rsvp[e.id]&&<M style={{fontSize:9,color:P.clay,marginTop:2}}>You’re going</M>}
+   </View>
+  </View>}):<View style={{alignItems:'center',paddingVertical:28}}><Star8 size={28} color={P.line}/><M style={{fontSize:15,marginTop:10,textAlign:'center'}}>Nothing on this day yet. Try another day.</M></View>}
+
+  <T style={{fontSize:20,fontWeight:'700',marginTop:30,marginBottom:12}}>Classes</T>
+  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingRight:8}}>
+   {classes.filter(c=>okAud(c.aud)).map(c=>{const a=AUD[c.aud],on=!!s.rsvp[c.id];return<View key={c.id} style={{width:250,borderRadius:24,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
+    <View style={{backgroundColor:a.c,padding:16,height:104,justifyContent:'space-between'}}>
+     <View pointerEvents="none" style={{position:'absolute',right:-20,top:-20}}><Star8 size={90} color="#fff" opacity={.1}/></View>
+     <View style={{width:40,height:40,borderRadius:14,backgroundColor:'rgba(255,255,255,.18)',alignItems:'center',justifyContent:'center'}}><Ic n={c.icon} s={20} c="#fff"/></View>
+     <T style={{color:'#fff',fontSize:12,fontWeight:'700'}}>{audLabel(c.aud)}</T>
     </View>
-   </Card>
-  </Pressable>)}
-  <T serif style={{fontSize:22,marginTop:27,marginBottom:4}}>Classes this week</T>
-  <Card style={{paddingVertical:0,paddingHorizontal:13,marginTop:8,borderRadius:16}}>
-   {cl.map((c,i)=><View key={c.id} style={{flexDirection:'row',alignItems:'center',paddingVertical:12,borderTopWidth:i?1:0,borderColor:P.line}}>
-    <View style={{flex:1}}><M style={{fontSize:10}}>{c.w}</M><T style={{fontSize:13,fontWeight:'500',marginVertical:2}}>{c.t}</T><M style={{fontSize:10}}>{c.m}</M></View>
-    {c.book?<Chip label={s.rsvp[c.id]?'Booked':'Book'} on={!s.rsvp[c.id]} onPress={()=>rs(c.id)}/>:<T style={{fontSize:10,color:P.mut}}>Just come along</T>}
-   </View>)}
-  </Card>
+    <View style={{padding:16}}>
+     <T serif style={{fontSize:21,lineHeight:26}}>{c.t}</T>
+     <M style={{fontSize:13,marginTop:4}}>{c.when}</M>
+     <M style={{fontSize:13}}>{c.m}</M>
+     {c.book?<Chunky label={on?'Booked. Tap to cancel':'Book a place'} onPress={()=>rs(c.id)} color={on?'#3E7B3A':a.c} edge={on?'#2B5828':a.e} radius={99} style={{marginTop:14,minHeight:46,flexDirection:'row',gap:6}}><Ic n={on?'checkmark':'ticket-outline'} s={17} c="#fff"/><T style={{color:'#fff',fontWeight:'800',fontSize:15}}>{on?'Booked':'Book a place'}</T></Chunky>
+     :<View style={{marginTop:14,minHeight:46,borderRadius:99,borderWidth:2,borderColor:P.line,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:14,fontWeight:'600',color:P.mut}}>Just come along</T></View>}
+    </View>
+   </View>})}
+  </ScrollView>
+
+  <T style={{fontSize:20,fontWeight:'700',marginTop:30,marginBottom:12}}>Support for you</T>
+  <View style={{flexDirection:'row',gap:12}}>
+   {[
+    {t:'Ask a question',d:'Private, reviewed answers',ic:'chatbubbles-outline',c:'#7A3426',go:()=>openLearn('questions')},
+    {t:'Find a mosque',d:'Mosques near you',ic:'navigate-outline',c:'#2F5D5A',go:()=>Linking.openURL('https://www.google.com/maps/search/mosque+near+me').catch(()=>{})}
+   ].map(x=><Pressable key={x.t} accessibilityRole="button" onPress={x.go} style={({pressed})=>({flex:1,minHeight:130,borderRadius:22,padding:16,backgroundColor:P.card,borderWidth:2,borderBottomWidth:pressed?2:5,borderColor:P.line,justifyContent:'space-between',marginTop:pressed?3:0})}>
+    <View style={{width:42,height:42,borderRadius:14,backgroundColor:tint(x.c,.12),alignItems:'center',justifyContent:'center'}}><Ic n={x.ic} s={21} c={x.c}/></View>
+    <View><T style={{fontSize:16,fontWeight:'700'}}>{x.t}</T><M style={{fontSize:13,marginTop:2}}>{x.d}</M></View>
+   </Pressable>)}
+  </View>
+  <View style={{height:12}}/>
  </View>}
 
 /* ---------- Common questions ---------- */
