@@ -15,7 +15,7 @@ import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
 import {COURSE} from './lib/learning';
 import {STORIES,DUAS,ayahOfDay,duaForNow} from './lib/content';
-import {VIDEO_SHELVES,ytThumb,ytWatch,ytEmbed} from './lib/videos';
+import {VIDEO_SHELVES,ytThumb,ytWatch,ytEmbed,ytEmbedList,ytList} from './lib/videos';
 import {getCommunityQuestion,listCommunityQuestions,QUESTION_CATEGORIES,submitCommunityQuestion,supabaseConfigured} from './lib/communityQuestions';
 
 if(Platform.OS==='web'&&typeof document!=='undefined'){const st=document.createElement('style');st.textContent='*{-webkit-tap-highlight-color:transparent}html,body{overscroll-behavior:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}';document.head.appendChild(st)}
@@ -455,7 +455,7 @@ const plWatched=(pl,s)=>pl.videos.filter(v=>(s.watched||{})[v.id]).length;
 const plMins=pl=>pl.videos.reduce((n,v)=>n+(v.min||0),0);
 
 function PlaylistCard({pl,shelf,onOpen}){
- const{P,s}=useContext(Ctx),w=plWatched(pl,s),n=pl.videos.length,first=pl.videos[0];
+ const{P,s}=useContext(Ctx),w=plWatched(pl,s),n=Math.max(pl.count||0,pl.videos.length),first=pl.videos[0];
  return<Pressable accessibilityRole="button" accessibilityLabel={`${pl.title}, ${pl.teacher}, ${n} videos${w?`, ${w} watched`:''}`} onPress={()=>{haptic.tap();onOpen(pl)}} style={[{width:236,borderRadius:22,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
   <View style={{height:132,backgroundColor:shelf.color}}>
    {first&&<Image source={{uri:ytThumb(first.id)}} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>}
@@ -468,7 +468,7 @@ function PlaylistCard({pl,shelf,onOpen}){
    <M numberOfLines={1} style={{fontSize:13,marginTop:3}}>{pl.teacher}</M>
    <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>
     <View style={{flex:1,height:4,borderRadius:2,backgroundColor:P.line,overflow:'hidden'}}><View style={{height:4,width:`${n?w/n*100:0}%`,backgroundColor:P.clay}}/></View>
-    <T raw style={{fontSize:12,color:P.mut}}>{w?`${w}/${n}`:`${Math.max(1,Math.round(plMins(pl)/60*10)/10)} h`}</T>
+    <T raw style={{fontSize:12,color:P.mut}}>{w?`${w}/${n}`:plMins(pl)?`${Math.max(1,Math.round(plMins(pl)/60*10)/10)} h`:'New'}</T>
    </View>
   </View>
  </Pressable>
@@ -501,9 +501,9 @@ function Watch(){
 }
 
 /* The player: on the web the video plays inline; on phones it opens in YouTube. */
-function VideoFrame({id}){
- if(Platform.OS==='web')return React.createElement('iframe',{key:id,src:ytEmbed(id),title:'Video player',allow:'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen',allowFullScreen:true,style:{border:0,width:'100%',height:'100%',display:'block'}});
- return<Pressable accessibilityRole="button" accessibilityLabel="Play in YouTube" onPress={()=>Linking.openURL(ytWatch(id))} style={{flex:1}}>
+function VideoFrame({id,list}){
+ if(Platform.OS==='web')return React.createElement('iframe',{key:id||list,src:list?ytEmbedList(list):ytEmbed(id),title:'Video player',allow:'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen',allowFullScreen:true,style:{border:0,width:'100%',height:'100%',display:'block'}});
+ return<Pressable accessibilityRole="button" accessibilityLabel="Play in YouTube" onPress={()=>Linking.openURL(list?ytList(list):ytWatch(id))} style={{flex:1}}>
   <Image source={{uri:ytThumb(id)}} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>
   <View style={{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(0,0,0,.25)'}}><View style={{width:64,height:64,borderRadius:32,backgroundColor:'rgba(0,0,0,.6)',alignItems:'center',justifyContent:'center'}}><Ionicons name="play" size={30} color="#fff"/></View></View>
  </Pressable>
@@ -515,7 +515,7 @@ function PlaylistView({open,close}){
  const[cur,setCur]=useState(0);
  useEffect(()=>{if(pl){const i=pl.videos.findIndex(v=>!(s.watched||{})[v.id]);setCur(i<0?0:i)}},[pl&&pl.id]);
  if(!pl)return null;
- const watched=s.watched||{},v=pl.videos[cur],w=plWatched(pl,s),n=pl.videos.length,dark=!!P.isDark;
+ const watched=s.watched||{},series=cur===-1,v=series?null:pl.videos[cur],w=plWatched(pl,s),n=pl.videos.length,total=Math.max(pl.count||0,n),more=pl.youtube&&total>n,dark=!!P.isDark;
  const mark=(id,on=true)=>up(o=>({watched:{...(o.watched||{}),[id]:on||undefined}}));
  const play=i=>{haptic.tap();setCur(i)};
  return<Modal visible animationType="slide" onRequestClose={close}>
@@ -526,27 +526,32 @@ function PlaylistView({open,close}){
     <Pressable accessibilityRole="button" accessibilityLabel="Close playlist" onPress={close} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="chevron-down" s={22} c={P.ink}/></Pressable>
     <View style={{flex:1}}><T raw numberOfLines={1} style={{fontSize:12,fontWeight:'700',letterSpacing:1,color:P.clay}}>{sh.title.toUpperCase()} · {(pl.level||'Intermediate').toUpperCase()}</T><T numberOfLines={1} style={{fontSize:15,fontWeight:'600'}}>{rich(pl.title)}</T></View>
    </View>
-   <View style={{width:'100%',aspectRatio:16/9,backgroundColor:'#000'}}>{v&&<VideoFrame id={v.id}/>}</View>
+   <View style={{width:'100%',aspectRatio:16/9,backgroundColor:'#000'}}>{series?<VideoFrame id={pl.videos[0]&&pl.videos[0].id} list={pl.youtube}/>:v&&<VideoFrame id={v.id}/>}</View>
    <ScrollView contentContainerStyle={{padding:18,paddingBottom:40+ins.bottom}} showsVerticalScrollIndicator={false}>
     <A.View key={cur} style={enter(reduced,240,8)}>
-     <T raw style={{fontSize:13,color:P.mut}}>Episode {cur+1} of {n}{v&&v.min?` · ${v.min} min`:''}</T>
-     <T serif style={{fontSize:24,lineHeight:30,marginTop:4}}>{v?rich(v.title):''}</T>
-     <View style={{flexDirection:'row',gap:10,marginTop:14}}>
+     <T raw style={{fontSize:13,color:P.mut}}>{series?`Full series · ${total} videos`:`Episode ${cur+1} of ${total}${v&&v.min?` · ${v.min} min`:''}`}</T>
+     <T serif style={{fontSize:24,lineHeight:30,marginTop:4}}>{series?'Watch the whole series':v?rich(v.title):''}</T>
+     {series?<M style={{fontSize:14,lineHeight:20,marginTop:6}}>{Platform.OS==='web'?'Use the player’s next button to move through the lessons.':'Opens the full playlist in YouTube.'}</M>:<View style={{flexDirection:'row',gap:10,marginTop:14}}>
       <Pressable accessibilityRole="button" onPress={()=>{haptic.select();mark(v.id,!watched[v.id])}} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:14,minHeight:42,borderRadius:99,borderWidth:1,borderColor:watched[v.id]?OK_GREEN:P.line,backgroundColor:watched[v.id]?tint(OK_GREEN,.14):P.card}}>
        <Ic n={watched[v.id]?'checkmark-circle':'ellipse-outline'} s={18} c={watched[v.id]?(dark?'#8FD18A':OK_GREEN):P.mut}/><T style={{fontSize:14,fontWeight:'600'}}>{watched[v.id]?'Watched':'Mark as watched'}</T>
       </Pressable>
-      {cur<n-1&&<Pressable accessibilityRole="button" onPress={()=>{mark(v.id);play(cur+1)}} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:14,minHeight:42,borderRadius:99,backgroundColor:P.clay}}><T style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Next</T><Ionicons name="play-skip-forward" size={15} color="#fff"/></Pressable>}
-     </View>
+      {(cur<n-1||more)&&<Pressable accessibilityRole="button" onPress={()=>{mark(v.id);play(cur<n-1?cur+1:-1)}} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:14,minHeight:42,borderRadius:99,backgroundColor:P.clay}}><T style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Next</T><Ionicons name="play-skip-forward" size={15} color="#fff"/></Pressable>}
+     </View>}
     </A.View>
     {pl.about?<T style={{fontSize:15,lineHeight:22,marginTop:18}}>{rich(pl.about)}</T>:null}
     <M style={{fontSize:13,marginTop:6}}>{pl.teacher}{pl.youtube?' · ':''}{pl.youtube?<T raw onPress={()=>Linking.openURL(`https://www.youtube.com/playlist?list=${pl.youtube}`)} style={{fontSize:13,color:P.clay,fontWeight:'600'}}>Open in YouTube</T>:null}</M>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:24,marginBottom:8}}><T style={{fontSize:18,fontWeight:'700'}}>Episodes</T><M style={{fontSize:13}}>{w} of {n} watched</M></View>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:24,marginBottom:8}}><T style={{fontSize:18,fontWeight:'700'}}>Episodes</T><M style={{fontSize:13}}>{w} of {total} watched</M></View>
     <View style={[{borderRadius:20,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
      {pl.videos.map((x,i)=>{const on=i===cur,seen=!!watched[x.id];return<Pressable key={x.id} noScale accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`Episode ${i+1}: ${x.title}${seen?', watched':''}`} onPress={()=>play(i)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderTopWidth:i?1:0,borderColor:P.line,backgroundColor:on?tint(sh.color,dark?.3:.1):'transparent'}}>
       <View style={{width:96,aspectRatio:16/9,borderRadius:10,overflow:'hidden',backgroundColor:sh.color}}><Image source={{uri:ytThumb(x.id)}} accessible={false} style={{width:'100%',height:'100%'}}/>{on&&<View style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,.45)',alignItems:'center',justifyContent:'center'}}><Ionicons name="volume-medium" size={18} color="#fff"/></View>}</View>
       <View style={{flex:1}}><T numberOfLines={2} style={{fontSize:15,lineHeight:20,fontWeight:on?'700':'500'}}>{i+1}. {rich(x.title)}</T><M style={{fontSize:12,marginTop:2}}>{x.min?`${x.min} min`:''}</M></View>
       {seen&&<Ic n="checkmark-circle" s={20} c={dark?'#8FD18A':OK_GREEN}/>}
      </Pressable>})}
+     {more&&<Pressable noScale accessibilityRole="button" accessibilityState={{selected:series}} accessibilityLabel={`Play the full series, ${total} videos`} onPress={()=>play(-1)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderTopWidth:1,borderColor:P.line,backgroundColor:series?tint(sh.color,dark?.3:.1):'transparent'}}>
+      <View style={{width:96,aspectRatio:16/9,borderRadius:10,backgroundColor:sh.color,alignItems:'center',justifyContent:'center'}}><Ionicons name="list" size={22} color="#fff"/></View>
+      <View style={{flex:1}}><T style={{fontSize:15,lineHeight:20,fontWeight:series?'700':'600'}}>{n===1?`Lessons 2–${total}`:`Lessons ${n+1}–${total}`}</T><M style={{fontSize:12,marginTop:2}}>Play the full series</M></View>
+      <Ic n="chevron-forward" s={18} c={P.mut}/>
+     </Pressable>}
     </View>
    </ScrollView>
   </View>
