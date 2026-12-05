@@ -1585,19 +1585,25 @@ const WUDHU_COLORS={
  dark:{bg:'#17130F',ink:'#F3EDE6',mut:'#A69A90',line:'#33291F',accent:'#E0A48E',tint:'#241D17',button:'#F3EDE6',buttonText:'#17130F'}
 };
 function WudhuArticle({start,finish,close}){
- const{P,up,openGuide}=useContext(Ctx),ins=useSafeAreaInsets(),{height:winH}=useWindowDimensions();
+ const{P,up,openGuide}=useContext(Ctx),ins=useSafeAreaInsets(),{height:winH,width:winW}=useWindowDimensions();
+ const[cur,setCur]=useState(-1);
  const c=P.isDark?WUDHU_COLORS.dark:WUDHU_COLORS.light,g=G.wudhu,W=WUDHU_ARTICLE;
  const sv=useRef(null),tops=useRef([]),seen=useRef(start||0),jumped=useRef(false);
  const sy=useSharedValue(0),total=useSharedValue(1);
- const barH=ins.top+56,heroH=Math.round(Math.min(winH*.58,560)),pad=24;
+ const barH=ins.top+56,pad=24,colW=Math.min(winW,600),archW=colW-pad*2,heroH=Math.round(Math.min(archW*1.22,winH*.62));
  const onScroll=e=>{const{contentOffset:{y},contentSize:{height},layoutMeasurement:{height:vh}}=e.nativeEvent;sy.value=y;total.value=Math.max(1,height-vh);
   // A section counts as read once its heading passes the middle of the screen.
   let k=-1;tops.current.forEach((t,i)=>{if(t!=null&&t<y+vh*.5)k=i});
+  setCur(o=>o===k?o:k);
   if(k+1>seen.current){seen.current=k+1;const n=Math.min(k+1,g.steps.length-1);up(o=>({prog:{...o.prog,wudhu:Math.max(o.prog.wudhu||0,n)}}))}};
  const place=(i,y)=>{tops.current[i]=y;if(!jumped.current&&start>0&&i===start){jumped.current=true;requestAnimationFrame(()=>sv.current&&sv.current.scrollTo({y:Math.max(0,y-barH),animated:false}))}};
- const barStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[heroH-140,heroH-60],[0,1],Extrapolation.CLAMP)}));
+ const barStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[heroH-80,heroH],[0,1],Extrapolation.CLAMP)}));
  const progStyle=useAnimatedStyle(()=>({width:`${Math.min(100,Math.max(0,sy.value/total.value*100))}%`}));
- const heroStyle=useAnimatedStyle(()=>({transform:[{translateY:interpolate(sy.value,[-200,0,heroH],[-100,0,heroH*.35],Extrapolation.CLAMP)},{scale:interpolate(sy.value,[-200,0],[1.3,1],Extrapolation.CLAMP)}]}));
+ const heroStyle=useAnimatedStyle(()=>({transform:[{translateY:interpolate(sy.value,[0,heroH],[0,heroH*.18],Extrapolation.CLAMP)},{scale:interpolate(sy.value,[-200,0,heroH],[1.25,1.08,1.08],Extrapolation.CLAMP)}]}));
+ // Arched frame, like a mihrab window: the photo sits inside a hairline arch offset by a few pixels.
+ const Arch=({h,children,style})=>{const r=archW/2;return<View style={[{marginHorizontal:pad,padding:7,borderWidth:1,borderColor:c.line,borderTopLeftRadius:r+7,borderTopRightRadius:r+7,borderBottomLeftRadius:16,borderBottomRightRadius:16},style]}>
+  <View style={{height:h-16,overflow:'hidden',backgroundColor:c.tint,borderTopLeftRadius:r,borderTopRightRadius:r,borderBottomLeftRadius:10,borderBottomRightRadius:10}}>{children}</View></View>};
+ const Drops=({x})=><View style={{flexDirection:'row',alignItems:'center',gap:6,marginBottom:12}}><View style={{flexDirection:'row',gap:2}}>{Array.from({length:x},(_,k)=><Ic key={k} n="water" s={11} c={c.accent}/>)}</View><T style={{fontSize:11,fontWeight:'600',letterSpacing:1.4,color:c.mut}}>{x===1?'ONCE':`${x} TIMES`}</T></View>;
  const speak=t=>Speech.speak(t,{language:'ar-SA',rate:.7});
  const Kicker=({children,style})=><T style={[{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.accent},style]}>{children}</T>;
  const Rule=({style})=><View style={[{height:1,backgroundColor:c.line,marginHorizontal:pad},style]}/>;
@@ -1607,31 +1613,32 @@ function WudhuArticle({start,finish,close}){
   <ScrollView ref={sv} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:ins.bottom+40}}>
    <View style={{width:'100%',maxWidth:600,alignSelf:'center'}}>
     {/* Hero: full-bleed photo, title set below it */}
-    <View style={{height:heroH,overflow:'hidden',backgroundColor:c.tint}}>
+    <Arch h={heroH} style={{marginTop:barH+4}}>
      <A.Image source={WUDHU_IMAGES[0]} accessibilityLabel="Preparing for wudhu beside a stone basin" resizeMode="cover" style={[{position:'absolute',top:0,left:0,width:'100%',height:'100%'},heroStyle]}/>
-    </View>
-    <View style={{paddingHorizontal:pad,paddingTop:30}}>
+    </Arch>
+    <View style={{paddingHorizontal:pad,paddingTop:30,alignItems:'center'}}>
      <Kicker>A GUIDE TO PURIFICATION</Kicker>
-     <T serif style={{fontSize:44,lineHeight:48,color:c.ink,marginTop:10,letterSpacing:-.5}}>Wudhu</T>
-     <T serif style={{fontSize:19,lineHeight:28,fontStyle:'italic',color:c.mut,marginTop:10}}>{W.intro}</T>
+     <T serif style={{fontSize:48,lineHeight:54,color:c.ink,marginTop:8,letterSpacing:-.5,textAlign:'center'}}>Wudhu</T>
+     <T style={{fontFamily:ARABIC_FONT,fontSize:26,lineHeight:40,color:c.accent}}>الوُضُوء</T>
+     <T serif style={{fontSize:19,lineHeight:28,fontStyle:'italic',color:c.mut,marginTop:10,textAlign:'center',maxWidth:320}}>{W.intro}</T>
      <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:22}}>
       <T style={{fontSize:12,fontWeight:'600',letterSpacing:1.2,color:c.ink}}>{g.steps.length} STEPS</T><View style={{width:3,height:3,borderRadius:2,backgroundColor:c.mut}}/>
       <T style={{fontSize:12,fontWeight:'600',letterSpacing:1.2,color:c.ink}}>{g.min} MIN</T>
      </View>
-     <T style={{fontSize:13,lineHeight:20,color:c.mut,marginTop:6}}>{W.note}</T>
+     <T style={{fontSize:13,lineHeight:20,color:c.mut,marginTop:6,textAlign:'center'}}>{W.note}</T>
     </View>
     {/* Steps: full-bleed photo, numeral, title, one line */}
     {g.steps.map((st,i)=><View key={st.t} onLayout={e=>place(i,e.nativeEvent.layout.y)} style={{marginTop:i?64:56}}>
-     {i>0&&<View style={{width:'100%',aspectRatio:4/3,backgroundColor:c.tint,marginBottom:24}}><Image source={WUDHU_IMAGES[i]} accessibilityLabel={`${st.t} illustration`} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></View>}
+     {i>0&&<Arch h={Math.round(archW*1.08)} style={{marginBottom:26}}><Image source={WUDHU_IMAGES[i]} accessibilityLabel={`${st.t} illustration`} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></Arch>}
      <View style={{paddingHorizontal:pad}}>
       <View style={{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'}}>
        <T serif style={{fontSize:56,lineHeight:58,color:c.accent,fontWeight:'400'}}>{num(i)}</T>
-       {st.x>0&&<T style={{fontSize:11,fontWeight:'600',letterSpacing:1.6,color:c.mut,marginBottom:10}}>{st.x===1?'ONCE':`${st.x} TIMES`}</T>}
+       {st.x>0&&<Drops x={st.x}/>}
       </View>
       <View style={{height:1,backgroundColor:c.line,marginTop:10}}/>
       <T serif style={{fontSize:28,lineHeight:34,color:c.ink,marginTop:14}}>{st.t}</T>
       <T style={{fontSize:17,lineHeight:26,color:c.mut,marginTop:6}}>{st.d}</T>
-      {st.ar&&<Pressable accessibilityRole="button" accessibilityLabel={`Hear ${st.tr}`} onPress={()=>speak(st.ar)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:18}}>
+      {st.ar&&<Pressable accessibilityRole="button" accessibilityLabel={`Hear ${st.tr}`} onPress={()=>{haptic.tap();speak(st.ar)}} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:18,paddingVertical:10,paddingHorizontal:16,borderRadius:18,backgroundColor:c.tint}}>
        <T style={{fontFamily:ARABIC_FONT,fontSize:30,lineHeight:50,color:c.ink}}>{st.ar}</T>
        <View style={{flex:1}}><T style={{fontSize:14,fontStyle:'italic',color:c.accent}}>{st.tr}</T><T style={{fontSize:12,color:c.mut}}>{st.en}</T></View>
        <Ic n="volume-medium-outline" s={18} c={c.mut}/>
@@ -1642,9 +1649,10 @@ function WudhuArticle({start,finish,close}){
     <View style={{marginTop:80,marginHorizontal:pad,paddingVertical:36,borderTopWidth:1,borderBottomWidth:1,borderColor:c.line,alignItems:'center'}}>
      <Kicker>WHEN YOU FINISH, SAY</Kicker>
      <T style={{fontFamily:ARABIC_FONT,fontSize:28,lineHeight:54,textAlign:'center',writingDirection:'rtl',color:c.ink,marginTop:18}}>{W.after.ar}</T>
-     <T serif style={{fontSize:16,lineHeight:25,fontStyle:'italic',textAlign:'center',color:c.ink,marginTop:14}}>“{W.after.en}”</T>
+     <T style={{fontSize:15,lineHeight:24,fontWeight:'500',textAlign:'center',color:c.accent,marginTop:14}}>{W.after.tr}</T>
+     <T serif style={{fontSize:16,lineHeight:25,fontStyle:'italic',textAlign:'center',color:c.mut,marginTop:12}}>“{W.after.en}”</T>
      <View style={{flexDirection:'row',alignItems:'center',gap:16,marginTop:18}}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Hear the Arabic" onPress={()=>speak(W.after.ar)} hitSlop={10} style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n="volume-medium-outline" s={16} c={c.accent}/><T style={{fontSize:13,fontWeight:'600',color:c.accent}}>Listen</T></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Hear the Arabic" onPress={()=>{haptic.tap();speak(W.after.ar)}} hitSlop={12} style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n="volume-medium-outline" s={16} c={c.accent}/><T style={{fontSize:13,fontWeight:'600',color:c.accent}}>Listen</T></Pressable>
       <View style={{width:3,height:3,borderRadius:2,backgroundColor:c.mut}}/>
       <Pressable accessibilityRole="link" onPress={()=>Linking.openURL(W.after.url).catch(()=>{})} hitSlop={10}><T style={{fontSize:13,color:c.mut}}>{W.after.src}</T></Pressable>
      </View>
@@ -1660,7 +1668,7 @@ function WudhuArticle({start,finish,close}){
     {/* Close */}
     <View style={{paddingHorizontal:pad,marginTop:72,alignItems:'center'}}>
      <T serif style={{fontSize:30,lineHeight:36,color:c.ink,textAlign:'center'}}>You’re ready to pray.</T>
-     <Pressable accessibilityRole="button" onPress={finish} style={{alignSelf:'stretch',marginTop:24,height:54,borderRadius:99,backgroundColor:c.button,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:15,fontWeight:'600',color:c.buttonText}}>Done</T></Pressable>
+     <Pressable accessibilityRole="button" onPress={()=>{haptic.ok();finish()}} style={{alignSelf:'stretch',marginTop:24,height:54,borderRadius:99,backgroundColor:c.button,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:15,fontWeight:'600',color:c.buttonText}}>Done</T></Pressable>
      <Pressable accessibilityRole="button" onPress={()=>{finish();setTimeout(()=>openGuide('salah'),350)}} style={{marginTop:14,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:6}}><T style={{fontSize:14,fontWeight:'600',color:c.accent}}>Continue to the prayer guide</T><Ic n="arrow-forward" s={15} c={c.accent}/></Pressable>
     </View>
    </View>
@@ -1669,8 +1677,8 @@ function WudhuArticle({start,finish,close}){
   <View pointerEvents="box-none" style={{position:'absolute',top:0,left:0,right:0,height:barH,paddingTop:ins.top,justifyContent:'center'}}>
    <A.View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{backgroundColor:c.bg,borderBottomWidth:1,borderColor:c.line},barStyle]}/>
    <View pointerEvents="box-none" style={{flexDirection:'row',alignItems:'center',paddingHorizontal:16,width:'100%',maxWidth:600,alignSelf:'center'}}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Close wudhu guide" onPress={close} style={{width:38,height:38,borderRadius:19,backgroundColor:P.isDark?'rgba(23,19,15,.72)':'rgba(255,255,255,.85)',alignItems:'center',justifyContent:'center',...GLASS}}><Ic n="close" s={18} c={c.ink}/></Pressable>
-    <A.View pointerEvents="none" style={[{flex:1,alignItems:'center',marginRight:38},barStyle]}><T style={{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.ink}}>WUDHU</T></A.View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close wudhu guide" onPress={close} style={{width:38,height:38,borderRadius:19,backgroundColor:P.isDark?'rgba(255,255,255,.08)':'rgba(255,255,255,.85)',borderWidth:1,borderColor:c.line,alignItems:'center',justifyContent:'center',...GLASS}}><Ic n="close" s={18} c={c.ink}/></Pressable>
+    <A.View pointerEvents="none" style={[{flex:1,alignItems:'center',marginRight:38},barStyle]}><T style={{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.ink}}>{cur>=0&&cur<g.steps.length?`${num(cur)}  ·  ${g.steps[cur].t.toUpperCase()}`:'WUDHU'}</T></A.View>
    </View>
    <A.View pointerEvents="none" style={[{position:'absolute',left:0,bottom:0,height:2,backgroundColor:c.accent},progStyle]}/>
   </View>
