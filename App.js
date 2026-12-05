@@ -8,6 +8,7 @@ import * as Notifications from 'expo-notifications';
 import A,{FadeIn,useReducedMotion,ReducedMotionConfig,ReduceMotion,useSharedValue,useAnimatedStyle,useAnimatedScrollHandler,interpolate,Extrapolation} from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {useFonts,Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic} from '@expo-google-fonts/lora';
+import {Amiri_400Regular,Amiri_700Bold} from '@expo-google-fonts/amiri';
 import {Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold} from '@expo-google-fonts/inter';
 import Svg,{Circle,G as SG,Path,Text as SText,Defs,LinearGradient as SLinear,RadialGradient as SRadial,Stop,Rect} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
@@ -233,7 +234,7 @@ function Scene({tab,height}){
 }
 
 /* ---------- app ---------- */
-export default function Root(){const[fontsReady]=useFonts({Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic,Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold});if(!fontsReady)return null;return<SafeAreaProvider><ReducedMotionConfig mode={ReduceMotion.System}/><App/></SafeAreaProvider>}
+export default function Root(){const[fontsReady]=useFonts({Amiri_400Regular,Amiri_700Bold,Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic,Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold});if(!fontsReady)return null;return<SafeAreaProvider><ReducedMotionConfig mode={ReduceMotion.System}/><App/></SafeAreaProvider>}
 function App(){
  const sys=useColorScheme(),ins=useSafeAreaInsets(),sy=useSharedValue(0),onScroll=useAnimatedScrollHandler(e=>{sy.value=e.contentOffset.y});
  const[onboard,setOnboard]=useState(false),[s,set]=useState(null),[tab,setTab]=useState('home'),[now,setNow]=useState(Date.now()),[guide,setGuide]=useState(null),[sheet,setSheet]=useState(null),[questionForm,setQuestionForm]=useState(false),[learnView,setLearnView]=useState('path'),[celebrate,setCelebrate]=useState(null),[lessonId,setLessonId]=useState(null);
@@ -690,22 +691,93 @@ function Onboarding({open,finish}){
  </Modal>
 }
 
-/* ---------- Lesson player ---------- */
+/* ---------- Lesson player ----------
+   A lesson sits on its unit's photo, softened and shaded into the theme, with each card on frosted glass.
+   It opens on an intro screen, then reading cards (with word-by-word Arabic and a linked source) and quick checks. */
+const SRC_URL=src=>{const m=/^Quran (\d+):(\d+)/.exec(src);if(m)return`https://quran.com/${m[1]}/${m[2]}`;
+ const books=[['Sahih al-Bukhari','bukhari'],['Sahih Muslim','muslim'],['Sunan Abi Dawud','abudawud'],['Jami at-Tirmidhi','tirmidhi'],['Al-Adab Al-Mufrad','adab']];
+ for(const[name,slug]of books){if(src.startsWith(name+' '))return`https://sunnah.com/${slug}:${src.slice(name.length+1)}`}return null};
+/* Text with ﷺ drawn in the Arabic font, which has the glyph. */
+const rich=str=>typeof str!=='string'||!str.includes('ﷺ')?str:str.split('ﷺ').flatMap((part,i)=>i?[<Text key={i} style={{fontFamily:'Amiri_400Regular',fontWeight:'normal'}}>ﷺ</Text>,part]:[part]);
+const accentOf=(u,dark)=>dark?mixHex(u.color,'#FFFFFF',.5):u.color;
+const mixHex=(a,b,t)=>{const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const x=p(a),y=p(b);return'#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+
+function LessonBackdrop({unit}){
+ const{P}=useContext(Ctx),dark=!!P.isDark,reduced=useReducedMotion();
+ return<View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:P.shade,overflow:'hidden'}}>
+  {unit.image&&<A.Image source={unit.image} blurRadius={14} accessible={false} resizeMode="cover" style={{position:'absolute',left:-30,right:-30,top:-30,bottom:-30,opacity:dark?.55:.5,...(reduced?null:{animationName:{from:{transform:[{scale:1.05}]},to:{transform:[{scale:1.14}]}},animationDuration:'40s',animationDirection:'alternate',animationIterationCount:'infinite',animationTimingFunction:'ease-in-out'})}}/>}
+  <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none" style={{position:'absolute'}}>
+   <Defs><SLinear id={`lb-${dark?'d':'l'}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={P.shade} stopOpacity={dark?.35:.25}/><Stop offset=".35" stopColor={P.shade} stopOpacity={dark?.7:.72}/><Stop offset="1" stopColor={P.shade} stopOpacity=".96"/></SLinear></Defs>
+   <Rect x="0" y="0" width="10" height="100" fill={`url(#lb-${dark?'d':'l'})`}/>
+  </Svg>
+ </View>
+}
+
+function Glass({children,style}){
+ const{P}=useContext(Ctx);
+ return<View style={[{borderRadius:28,backgroundColor:P.card,borderWidth:1,borderColor:P.line,padding:22,shadowColor:'#000',shadowOpacity:P.isDark?.25:.08,shadowRadius:24,shadowOffset:{width:0,height:10}},GLASS,style]}>{children}</View>
+}
+
+function Eyebrow({icon,label,color}){
+ return<View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:14}}>
+  <View style={{width:26,height:26,borderRadius:9,backgroundColor:tint(color,.16),alignItems:'center',justifyContent:'center'}}><Ic n={icon} s={15} c={color}/></View>
+  <T raw style={{fontSize:12,fontWeight:'700',letterSpacing:1.2,color}}>{label.toUpperCase()}</T>
+ </View>
+}
+
+function SourceChip({src,color}){
+ const{P}=useContext(Ctx),url=SRC_URL(src);
+ return<Pressable accessibilityRole="link" accessibilityLabel={`Source: ${src}. Opens in your browser`} disabled={!url} onPress={()=>{haptic.tap();Linking.openURL(url)}} hitSlop={6}
+  style={{alignSelf:'flex-start',flexDirection:'row',alignItems:'center',gap:7,marginTop:18,paddingHorizontal:12,minHeight:34,borderRadius:99,borderWidth:1,borderColor:P.line,backgroundColor:tint(color,.08)}}>
+  <Ic n={src.startsWith('Quran')?'book-outline':'library-outline'} s={14} c={color}/>
+  <T raw style={{fontSize:13,fontWeight:'600',color:P.ink}}>{src}</T>
+  {url&&<Ic n="open-outline" s={13} c={P.mut}/>}
+ </Pressable>
+}
+
+function LessonIntro({lesson,unit,index,count,cards,onStart,accent}){
+ const{P}=useContext(Ctx),reduced=useReducedMotion(),ins=useSafeAreaInsets();
+ const topics=cards.filter(c=>c.type==='read').map(c=>c.title),checks=cards.filter(c=>c.type!=='read').length;
+ return<View style={{flex:1,paddingHorizontal:22,paddingBottom:18+ins.bottom}}>
+  <ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'center',paddingVertical:20}} showsVerticalScrollIndicator={false}>
+   <A.View style={[{alignItems:'center'},enter(reduced,360,12)]}>
+    <View style={{width:132,height:132,alignItems:'center',justifyContent:'center'}}>
+     <A.View style={{position:'absolute',...(reduced?null:{animationName:{from:{transform:[{rotate:'0deg'}]},to:{transform:[{rotate:'360deg'}]}},animationDuration:'30s',animationIterationCount:'infinite',animationTimingFunction:'linear'})}}><Star8 size={132} color={accent} opacity={.18}/></A.View>
+     <View style={{width:84,height:84,borderRadius:28,backgroundColor:unit.color,borderBottomWidth:6,borderColor:unit.edge,alignItems:'center',justifyContent:'center'}}><Ionicons name={lesson.icon||unit.icon} size={40} color="#fff"/></View>
+    </View>
+    <T raw style={{fontSize:12,fontWeight:'700',letterSpacing:1.4,color:accent,marginTop:18}}>{`LESSON ${index+1} OF ${count} · ${unit.title.toUpperCase()}`}</T>
+    <T serif style={{fontSize:34,lineHeight:41,textAlign:'center',marginTop:8}}>{rich(lesson.title)}</T>
+    <View style={{flexDirection:'row',gap:8,marginTop:14}}>
+     {[['time-outline',`${lesson.min} min`],['albums-outline',`${cards.length} cards`],['help-circle-outline',`${checks} checks`]].map(([ic,l])=><View key={l} style={[{flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:11,height:30,borderRadius:99,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n={ic} s={14} c={P.mut}/><T raw style={{fontSize:13,fontWeight:'600',color:P.ink}}>{l}</T></View>)}
+    </View>
+   </A.View>
+   <A.View style={enter(reduced,360,12,140)}><Glass style={{marginTop:26,paddingVertical:18}}>
+    <T raw style={{fontSize:12,fontWeight:'700',letterSpacing:1.2,color:P.mut,marginBottom:6}}>YOU’LL LEARN</T>
+    {topics.map((t,i)=><View key={t} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:9,borderTopWidth:i?1:0,borderColor:P.line}}>
+     <View style={{width:24,height:24,borderRadius:12,backgroundColor:tint(accent,.16),alignItems:'center',justifyContent:'center'}}><T raw style={{fontSize:12,fontWeight:'700',color:accent}}>{i+1}</T></View>
+     <T style={{flex:1,fontSize:16,lineHeight:22}}>{rich(t)}</T>
+    </View>)}
+   </Glass></A.View>
+  </ScrollView>
+  <Chunky label="Begin lesson" onPress={()=>{haptic.tap();onStart()}} color={unit.color} edge={unit.edge} style={{minHeight:56}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>BEGIN</T></Chunky>
+ </View>
+}
+
 function LessonPlayer({lessonId,close}){
  const{P,s,up,now}=useContext(Ctx),ins=useSafeAreaInsets();
  const lesson=lessonId?findLesson(lessonId):null;
- const[queue,setQueue]=useState([]),[pos,setPos]=useState(0),[pick,setPick]=useState(null),[result,setResult]=useState(null),[stats,setStats]=useState({right:0,wrong:0}),[finished,setFinished]=useState(false),[startedAt,setStartedAt]=useState(Date.now());
+ const[queue,setQueue]=useState([]),[pos,setPos]=useState(0),[pick,setPick]=useState(null),[result,setResult]=useState(null),[stats,setStats]=useState({right:0,wrong:0}),[finished,setFinished]=useState(false),[started,setStarted]=useState(false),[startedAt,setStartedAt]=useState(Date.now());
  const reduced=useReducedMotion();
- useEffect(()=>{if(lesson&&lesson.kind==='lesson'){setQueue(lesson.cards.map((_,i)=>i));setPos(0);setPick(null);setResult(null);setStats({right:0,wrong:0});setFinished(false);setStartedAt(Date.now())}},[lessonId]);
+ useEffect(()=>{if(lesson&&lesson.kind==='lesson'){setQueue(lesson.cards.map((_,i)=>i));setPos(0);setPick(null);setResult(null);setStats({right:0,wrong:0});setFinished(false);setStarted(false);setStartedAt(Date.now())}},[lessonId]);
  useEffect(()=>()=>Speech.stop(),[]);
  if(!lesson||lesson.kind!=='lesson')return null;
- const u=lesson.unit,card=lesson.cards[queue[pos]],dark=!!P.isDark;
+ const u=lesson.unit,card=lesson.cards[queue[pos]],dark=!!P.isDark,accent=accentOf(u,dark);
  if(!card&&!finished)return null;
- const okBg=dark?'#1F3320':'#E4F1DF',noBg=dark?'#3A211B':'#FBE4DD';
- const advance=()=>{setPick(null);setResult(null);
+ const okBg=dark?'#1C2E1D':'#E6F2E1',noBg=dark?'#35201A':'#FBE6DF',okInk=dark?'#8FD18A':OK_GREEN,noInk=dark?'#F29A85':NO_RED;
+ const advance=()=>{setPick(null);setResult(null);Speech.stop();
   if(pos+1>=queue.length){setFinished(true);return}
   setPos(pos+1)};
- const check=()=>{if(pick==null)return;const right=card.type==='tf'?pick===card.answer:pick===card.answer;
+ const check=()=>{if(pick==null)return;const right=pick===card.answer;
   setResult(right?'right':'wrong');setStats(x=>right?{...x,right:x.right+1}:{...x,wrong:x.wrong+1});
   right?haptic.ok():haptic.no();
   if(!right){setQueue(q=>q.filter(i=>i===queue[pos]).length<2?[...q,queue[pos]]:q)}};
@@ -716,72 +788,114 @@ function LessonPlayer({lessonId,close}){
  const accuracy=stats.right+stats.wrong?Math.round(stats.right/(stats.right+stats.wrong)*100):100;
  const mins=Math.max(1,Math.round((Date.now()-startedAt)/6e4));
  const unitWillComplete=u.lessons.every(l=>l.id===lesson.id||lessonDone(findLesson(l.id),s));
+ const index=u.lessons.findIndex(l=>l.id===lesson.id),total=queue.length,done=finished?total:pos;
  return<Modal visible animationType="slide" onRequestClose={close}>
-  <View style={{flex:1,backgroundColor:P.bg,paddingTop:ins.top+10}}>
-   {finished?<FinishScreen unit={u} lesson={lesson} accuracy={accuracy} mins={mins} streak={streakOf(withToday(s.days),now)} unitDone={unitWillComplete} onDone={finish}/>:<>
-   <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:18,paddingBottom:8}}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={close} hitSlop={10} style={{width:40,height:40,alignItems:'center',justifyContent:'center'}}><Ic n="close" s={28} c={P.mut}/></Pressable>
-    <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:queue.length,now:pos}} style={{flex:1,height:16,borderRadius:8,backgroundColor:P.line,overflow:'hidden'}}>
-     <A.View style={{height:16,borderRadius:8,backgroundColor:u.color,width:`${queue.length?(finished?1:pos/queue.length)*100:0}%`,transitionProperty:'width',transitionDuration:'320ms',transitionTimingFunction:EASE_IN_OUT}}>
-      <View style={{position:'absolute',left:8,right:8,top:4,height:4,borderRadius:2,backgroundColor:'#FFFFFF55'}}/>
-     </A.View>
+  <GlassCtx.Provider value={dark}>
+  <View style={{flex:1,backgroundColor:P.shade}}>
+   <StatusBar barStyle={dark?'light-content':'dark-content'}/>
+   <LessonBackdrop unit={u}/>
+   <View style={{flex:1,paddingTop:ins.top+8}}>
+   {!started?<>
+    <View style={{paddingHorizontal:14}}><Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={close} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="close" s={22} c={P.ink}/></Pressable></View>
+    <LessonIntro lesson={lesson} unit={u} index={index} count={u.lessons.length} cards={lesson.cards} accent={accent} onStart={()=>{setStarted(true);setStartedAt(Date.now())}}/>
+   </>:finished?<FinishScreen unit={u} lesson={lesson} accuracy={accuracy} mins={mins} streak={streakOf(withToday(s.days),now)} unitDone={unitWillComplete} onDone={finish}/>:<>
+   <View style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:14,paddingBottom:6}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close lesson" onPress={close} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="close" s={22} c={P.ink}/></Pressable>
+    <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:total,now:done}} style={{flex:1,flexDirection:'row',gap:4}}>
+     {Array.from({length:total},(_,i)=><View key={i} style={{flex:1,height:6,borderRadius:3,backgroundColor:dark?'#FFFFFF22':'#00000014',overflow:'hidden'}}>
+      <A.View style={{height:6,borderRadius:3,backgroundColor:accent,width:i<done?'100%':'0%',transitionProperty:'width',transitionDuration:'360ms',transitionTimingFunction:EASE_OUT}}/>
+     </View>)}
     </View>
+    <T raw style={{fontSize:13,fontWeight:'700',color:P.mut,minWidth:34,textAlign:'right'}}>{Math.min(done+1,total)}/{total}</T>
    </View>
-   <ScrollView contentContainerStyle={{padding:22,paddingBottom:180}} showsVerticalScrollIndicator={false}>
-    <A.View key={`${pos}-${queue[pos]}`} style={enter(reduced,260,16)}>
-     {card.type==='read'?<ReadCard card={card} unit={u}/>:<QuizCard card={card} unit={u} pick={pick} setPick={result?()=>{}:v=>{if(v!==pick)haptic.select();setPick(v)}} result={result}/>}
+   <ScrollView contentContainerStyle={{paddingHorizontal:18,paddingTop:14,paddingBottom:170}} showsVerticalScrollIndicator={false}>
+    <A.View key={`${pos}-${queue[pos]}`} style={enter(reduced,300,18)}>
+     {card.type==='read'?<ReadCard card={card} unit={u} accent={accent}/>:<QuizCard card={card} unit={u} accent={accent} pick={pick} setPick={result?()=>{}:v=>{if(v!==pick)haptic.select();setPick(v)}} result={result}/>}
     </A.View>
    </ScrollView>
-   <View style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:20,paddingTop:14,paddingBottom:18+ins.bottom,borderTopWidth:1,borderColor:P.line,backgroundColor:P.bg}}>
-    {isQuiz?<Chunky label={pick==null?'Choose an answer to check':'Check answer'} disabled={pick==null} onPress={check} color={pick==null?P.line:u.color} edge={pick==null?P.line:u.edge} style={{minHeight:54}}><T style={{color:pick==null?P.mut:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CHECK</T></Chunky>
-    :<Chunky label="Continue" onPress={advance} color={u.color} edge={u.edge} style={{minHeight:54}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>}
-   </View>
-   {result&&<A.View accessibilityLiveRegion="polite" style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:20,paddingTop:18,paddingBottom:18+ins.bottom,backgroundColor:result==='right'?okBg:noBg,borderTopLeftRadius:24,borderTopRightRadius:24,...(reduced?{animationName:fadeKF,animationDuration:'180ms',animationFillMode:'both'}:{animationName:{from:{transform:[{translateY:'100%'}]},to:{transform:[{translateY:0}]}},animationDuration:'300ms',animationTimingFunction:EASE_SHEET,animationFillMode:'both'})}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
-     <View style={{width:36,height:36,borderRadius:18,backgroundColor:result==='right'?OK_GREEN:NO_RED,alignItems:'center',justifyContent:'center'}}><Ic n={result==='right'?'checkmark':'refresh'} s={20} c="#fff"/></View>
-     <T style={{fontSize:20,fontWeight:'800',color:result==='right'?OK_GREEN:NO_RED}}>{result==='right'?['Well done!','That’s right!','Masha’Allah!'][pos%3]:'Not quite'}</T>
+   <View pointerEvents="box-none" style={{position:'absolute',left:0,right:0,bottom:0}}>
+    <Svg width="100%" height={40} viewBox="0 0 10 10" preserveAspectRatio="none" style={{position:'absolute',top:-40,left:0,right:0}} pointerEvents="none"><Defs><SLinear id="lf" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={P.shade} stopOpacity="0"/><Stop offset="1" stopColor={P.shade} stopOpacity=".96"/></SLinear></Defs><Rect x="0" y="0" width="10" height="10" fill="url(#lf)"/></Svg>
+    <View style={{paddingHorizontal:18,paddingTop:6,paddingBottom:18+ins.bottom,backgroundColor:P.shade+'F5'}}>
+    {isQuiz?<Chunky label={pick==null?'Choose an answer to check':'Check answer'} disabled={pick==null} onPress={check} color={u.color} edge={u.edge} style={{minHeight:56}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CHECK</T></Chunky>
+    :<Chunky label="Continue" onPress={advance} color={u.color} edge={u.edge} style={{minHeight:56}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>}
     </View>
-    {result==='wrong'&&<T style={{fontSize:15,fontWeight:'700',marginTop:10,color:dark?'#F2C6BA':NO_EDGE}}>Answer: {answerText}</T>}
-    <T style={{fontSize:15,lineHeight:22,marginTop:6,color:dark?'#E9E2DA':'#3B302A'}}>{card.why}{result==='wrong'?' You’ll see this one again.':''}</T>
-    <Chunky label="Continue" onPress={advance} color={result==='right'?OK_GREEN:NO_RED} edge={result==='right'?OK_EDGE:NO_EDGE} style={{minHeight:54,marginTop:16}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>
+   </View>
+   {result&&<A.View accessibilityLiveRegion="polite" style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:20,paddingTop:20,paddingBottom:18+ins.bottom,backgroundColor:result==='right'?okBg:noBg,borderTopLeftRadius:28,borderTopRightRadius:28,shadowColor:'#000',shadowOpacity:.18,shadowRadius:20,shadowOffset:{width:0,height:-6},...(reduced?{animationName:fadeKF,animationDuration:'180ms',animationFillMode:'both'}:{animationName:{from:{transform:[{translateY:'100%'}]},to:{transform:[{translateY:0}]}},animationDuration:'320ms',animationTimingFunction:EASE_SHEET,animationFillMode:'both'})}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
+     <View style={{width:40,height:40,borderRadius:20,backgroundColor:result==='right'?OK_GREEN:NO_RED,alignItems:'center',justifyContent:'center'}}><Ionicons name={result==='right'?'checkmark':'refresh'} size={22} color="#fff"/></View>
+     <T serif style={{fontSize:24,lineHeight:30,color:result==='right'?okInk:noInk}}>{result==='right'?['Well done!','That’s right!','Masha’Allah!'][pos%3]:'Not quite'}</T>
+    </View>
+    {result==='wrong'&&<T style={{fontSize:15,fontWeight:'700',marginTop:12,color:noInk}}>Answer: {rich(answerText)}</T>}
+    <T style={{fontSize:16,lineHeight:23,marginTop:8,color:dark?'#ECE5DD':'#3B302A'}}>{rich(card.why)}{result==='wrong'?' You’ll see this one again.':''}</T>
+    <Chunky label="Continue" onPress={advance} color={result==='right'?OK_GREEN:NO_RED} edge={result==='right'?OK_EDGE:NO_EDGE} style={{minHeight:56,marginTop:18}}><T style={{color:'#fff',fontSize:17,fontWeight:'800',letterSpacing:.5}}>CONTINUE</T></Chunky>
    </A.View>}
    </>}
+   </View>
   </View>
+  </GlassCtx.Provider>
  </Modal>
 }
 
-function ReadCard({card,unit}){
- const{P}=useContext(Ctx);
- return<View>
-  <View style={{flexDirection:'row',alignItems:'center',gap:6,marginBottom:10}}><Ic n="book-outline" s={16} c={unit.color}/><T style={{fontSize:13,fontWeight:'700',color:unit.color}}>Read</T></View>
-  <T serif style={{fontSize:30,lineHeight:37}}>{card.title}</T>
-  {card.body.split('\n\n').map((para,i)=><T key={i} style={{fontSize:18,lineHeight:28,marginTop:14,color:P.ink}}>{para}</T>)}
-  {card.ar&&<View style={{marginTop:22,borderRadius:22,borderWidth:2,borderColor:P.line,borderBottomWidth:5,backgroundColor:P.card,padding:20,alignItems:'center'}}>
-   <T style={{fontSize:32,lineHeight:54,textAlign:'center',writingDirection:'rtl'}}>{card.ar}</T>
-   <T serif style={{fontSize:16,fontStyle:'italic',color:unit.color,marginTop:6,textAlign:'center'}}>{card.tr}</T>
-   <T style={{fontSize:15,lineHeight:22,color:P.mut,marginTop:6,textAlign:'center'}}>{card.en}</T>
-   <Pressable accessibilityRole="button" accessibilityLabel="Listen to the Arabic" onPress={()=>{Speech.stop();Speech.speak(card.ar,{language:'ar-SA',rate:.7})}} style={{marginTop:14,flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:16,minHeight:44,borderRadius:99,backgroundColor:tint(unit.color,.12)}}><Ic n="volume-high" s={18} c={unit.color}/><T style={{fontSize:14,fontWeight:'700',color:unit.color}}>Listen</T></Pressable>
-  </View>}
-  {card.tip&&<View style={{marginTop:22,flexDirection:'row',gap:12,padding:16,borderRadius:18,backgroundColor:tint(unit.color,.1)}}>
-   <Ic n="bulb-outline" s={20} c={unit.color}/><T style={{flex:1,fontSize:15,lineHeight:22,writingDirection:'ltr',textAlign:'left'}}>{card.tip}</T>
-  </View>}
+/* Arabic with word-by-word meanings: tap a word to see what it means. */
+function ArabicPanel({card,accent,fill}){
+ const{P}=useContext(Ctx),[w,setW]=useState(null),words=card.words||[];
+ useEffect(()=>{setW(null)},[card.ar]);
+ const sel=w!=null?words[w]:null;
+ return<View style={{marginTop:20,borderRadius:22,padding:18,backgroundColor:tint(accent,P.isDark?.12:.08),borderWidth:1,borderColor:tint(accent,.22)}}>
+  {words.length?<View style={{flexDirection:'row-reverse',flexWrap:'wrap',justifyContent:'center',gap:4}}>
+   {words.map(([ar,tr],i)=><Pressable key={i} noScale accessibilityRole="button" accessibilityLabel={`${tr}: ${words[i][2]}`} accessibilityState={{selected:w===i}} onPress={()=>{haptic.select();setW(w===i?null:i)}}
+    style={{alignItems:'center',paddingHorizontal:7,paddingTop:2,paddingBottom:8,borderRadius:14,backgroundColor:w===i?fill:'transparent',transitionProperty:'background-color',transitionDuration:'160ms'}}>
+    <Text style={{fontFamily:'Amiri_400Regular',fontSize:29,lineHeight:54,color:w===i?'#fff':P.ink,writingDirection:'rtl'}}>{ar}</Text>
+    <T raw style={{fontSize:12,fontStyle:'italic',color:w===i?'#FFFFFFD9':P.mut,marginTop:-4}}>{tr}</T>
+   </Pressable>)}
+  </View>:<Text style={{fontFamily:'Amiri_400Regular',fontSize:34,lineHeight:64,textAlign:'center',color:P.ink,writingDirection:'rtl'}}>{card.ar}</Text>}
+  <View style={{marginTop:12,minHeight:48,alignItems:'center',justifyContent:'center'}}>
+   {sel?<A.View key={w} style={{alignItems:'center',animationName:fadeKF,animationDuration:'160ms'}}><T style={{fontSize:17,fontWeight:'700',color:accent}}>{sel[2]}</T><T raw style={{fontSize:13,color:P.mut,marginTop:2}}>Tap again to see the whole line</T></A.View>
+   :<><T serif style={{fontSize:16,fontStyle:'italic',color:accent,textAlign:'center'}}>{card.tr}</T><T style={{fontSize:15,lineHeight:22,color:P.ink,marginTop:4,textAlign:'center'}}>{card.en}</T></>}
+  </View>
+  <View style={{flexDirection:'row',justifyContent:'center',alignItems:'center',gap:10,marginTop:14}}>
+   <Pressable accessibilityRole="button" accessibilityLabel="Listen to the Arabic" onPress={()=>{haptic.tap();Speech.stop();Speech.speak(sel?sel[0]:card.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:16,minHeight:44,borderRadius:99,backgroundColor:fill}}><Ionicons name="volume-high" size={18} color="#fff"/><T raw style={{fontSize:14,fontWeight:'700',color:'#fff'}}>{sel?'Hear this word':'Listen'}</T></Pressable>
+   {words.length>0&&!sel&&<T raw style={{fontSize:13,color:P.mut}}>Tap a word</T>}
+  </View>
  </View>
 }
 
-function QuizCard({card,unit,pick,setPick,result}){
- const{P}=useContext(Ctx),dark=!!P.isDark;
- const opts=card.type==='tf'?[[true,'True','checkmark-circle-outline'],[false,'False','close-circle-outline']]:card.options.map((o,i)=>[i,o,null]);
+function ReadCard({card,unit,accent}){
+ const{P}=useContext(Ctx),paras=card.body.split('\n\n');
+ return<Glass>
+  <Eyebrow icon={card.ar?'language-outline':'book-outline'} label={card.ar?'Read and listen':'Read'} color={accent}/>
+  <T serif style={{fontSize:30,lineHeight:37}}>{rich(card.title)}</T>
+  {paras.map((para,i)=><T key={i} style={{fontSize:i===0?18:17,lineHeight:i===0?28:27,marginTop:i===0?12:12,color:i===0?P.ink:P.ink}}>{rich(para)}</T>)}
+  {card.ar&&<ArabicPanel card={card} accent={accent} fill={unit.color}/>}
+  {card.tip&&<View style={{marginTop:18,flexDirection:'row',gap:12,padding:16,borderRadius:18,borderLeftWidth:3,borderColor:accent,backgroundColor:P.isDark?'#FFFFFF0D':'#0000000A'}}>
+   <Ic n="bulb-outline" s={20} c={accent}/><View style={{flex:1}}><T raw style={{fontSize:12,fontWeight:'700',letterSpacing:1,color:accent,marginBottom:3}}>GOOD TO KNOW</T><T style={{fontSize:15,lineHeight:22}}>{rich(card.tip)}</T></View>
+  </View>}
+  {card.src&&<SourceChip src={card.src} color={accent}/>}
+ </Glass>
+}
+
+function QuizCard({card,unit,accent,pick,setPick,result}){
+ const{P}=useContext(Ctx),dark=!!P.isDark,tf=card.type==='tf';
+ const okInk=dark?'#8FD18A':OK_GREEN,noInk=dark?'#F29A85':NO_RED;
+ const opts=tf?[[true,'True','checkmark-circle'],[false,'False','close-circle']]:card.options.map((o,i)=>[i,o,null]);
  return<View>
-  <View style={{flexDirection:'row',alignItems:'center',gap:6,marginBottom:10}}><Ic n="help-circle-outline" s={16} c={unit.color}/><T style={{fontSize:13,fontWeight:'700',color:unit.color}}>{card.type==='tf'?'True or false?':'Choose the right answer'}</T></View>
-  <T style={{fontSize:24,lineHeight:31,fontWeight:'700'}}>{card.q}</T>
-  <View style={{marginTop:22,gap:12,flexDirection:card.type==='tf'?'row':'column'}}>
+  <Glass>
+   <Eyebrow icon={tf?'swap-horizontal':'help-circle-outline'} label={tf?'True or false':'Quick check'} color={accent}/>
+   <T serif style={{fontSize:26,lineHeight:33}}>{rich(card.q)}</T>
+  </Glass>
+  <View accessibilityRole="radiogroup" style={{marginTop:14,gap:10,flexDirection:tf?'row':'column'}}>
    {opts.map(([value,label,icon],i)=>{
     const on=pick===value,isAnswer=value===card.answer,showRight=result&&isAnswer,showWrong=result==='wrong'&&on;
-    const border=showRight?OK_GREEN:showWrong?NO_RED:on?unit.color:P.line;
-    const bg=showRight?(dark?'#1F3320':'#E4F1DF'):showWrong?(dark?'#3A211B':'#FBE4DD'):on?tint(unit.color,.1):P.card;
-    return<Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{checked:on}} onPress={()=>setPick(value)} style={({pressed})=>({flex:card.type==='tf'?1:undefined,minHeight:card.type==='tf'?110:58,borderRadius:18,borderWidth:2,borderBottomWidth:pressed?2:5,borderColor:border,backgroundColor:bg,paddingHorizontal:16,paddingVertical:14,flexDirection:card.type==='tf'?'column':'row',alignItems:'center',justifyContent:card.type==='tf'?'center':'flex-start',gap:12,marginTop:pressed?3:0})}>
-     {card.type==='tf'?<Ic n={icon} s={34} c={on||showRight?border:P.mut}/>:<View style={{width:30,height:30,borderRadius:9,borderWidth:2,borderColor:on||showRight?border:P.line,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:13,fontWeight:'700',color:on||showRight?border:P.mut}}>{i+1}</T></View>}
-     <T style={{flex:card.type==='tf'?undefined:1,fontSize:17,lineHeight:23,fontWeight:card.type==='tf'?'800':'500',color:showRight?OK_GREEN:showWrong?NO_RED:P.ink}}>{label}</T>
+    const border=showRight?OK_GREEN:showWrong?NO_RED:on?accent:P.line;
+    const bg=showRight?(dark?'#1C2E1D':'#E6F2E1'):showWrong?(dark?'#35201A':'#FBE6DF'):on?tint(accent,dark?.2:.12):P.card;
+    const ink=showRight?okInk:showWrong?noInk:on?accent:P.ink;
+    return<Pressable key={String(value)} accessibilityRole="radio" accessibilityState={{checked:on}} onPress={()=>setPick(value)}
+     style={[{flex:tf?1:undefined,minHeight:tf?120:62,borderRadius:20,borderWidth:on||showRight||showWrong?2:1,borderColor:border,backgroundColor:bg,paddingHorizontal:16,paddingVertical:14,flexDirection:tf?'column':'row',alignItems:'center',justifyContent:tf?'center':'flex-start',gap:tf?10:14,transitionProperty:['background-color','border-color'],transitionDuration:'160ms'},GLASS]}>
+     {tf?<Ionicons name={on||showRight?icon:icon+'-outline'} size={36} color={on||showRight||showWrong?border:P.mut}/>
+     :<View style={{width:32,height:32,borderRadius:16,backgroundColor:showRight?OK_GREEN:showWrong?NO_RED:on?unit.color:'transparent',borderWidth:on||showRight||showWrong?0:1.5,borderColor:P.mut,alignItems:'center',justifyContent:'center'}}>
+       {showRight?<Ionicons name="checkmark" size={18} color="#fff"/>:showWrong?<Ionicons name="close" size={18} color="#fff"/>:<T raw style={{fontSize:13,fontWeight:'700',color:on?'#fff':P.mut}}>{'ABCD'[i]}</T>}
+      </View>}
+     <T style={{flex:tf?undefined:1,fontSize:17,lineHeight:23,fontWeight:tf||on?'700':'500',color:ink}}>{rich(label)}</T>
     </Pressable>})}
   </View>
  </View>
@@ -826,7 +940,7 @@ function Celebrate({info,close}){
  </Sheet>
 }
 
-const ARABIC_FONT=Platform.select({ios:'Geeza Pro',android:'serif',web:'serif',default:'serif'});
+const ARABIC_FONT='Amiri_400Regular';
 
 /* ---------- Ayah of the day (Home) ---------- */
 function AyahCard(){
