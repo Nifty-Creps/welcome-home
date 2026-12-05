@@ -1581,8 +1581,8 @@ function GuideIllustration({index}){
    Magazine-style: full-bleed photos, big serif numerals, one line per step, lots of air.
    Text never sits on a photo. */
 const WUDHU_COLORS={
- light:{bg:'#F7F3EC',ink:'#2A211C',mut:'#8A7E75',line:'#E3D9CC',accent:'#6F2E22',tint:'#EFE6DA',button:'#2A211C',buttonText:'#FFFFFF'},
- dark:{bg:'#17130F',ink:'#F3EDE6',mut:'#A69A90',line:'#33291F',accent:'#E0A48E',tint:'#241D17',button:'#F3EDE6',buttonText:'#17130F'}
+ light:{bg:'#F7F3EC',ink:'#2A211C',mut:'#8A7E75',line:'#E3D9CC',accent:'#6F2E22',tint:'#EFE6DA',block:'#E8D5C4',button:'#2A211C',buttonText:'#FFFFFF'},
+ dark:{bg:'#17130F',ink:'#F3EDE6',mut:'#A69A90',line:'#33291F',accent:'#E0A48E',tint:'#241D17',block:'#3A2A21',button:'#F3EDE6',buttonText:'#17130F'}
 };
 function WudhuArticle({start,finish,close}){
  const{P,up,openGuide}=useContext(Ctx),ins=useSafeAreaInsets(),{height:winH,width:winW}=useWindowDimensions();
@@ -1590,7 +1590,7 @@ function WudhuArticle({start,finish,close}){
  const c=P.isDark?WUDHU_COLORS.dark:WUDHU_COLORS.light,g=G.wudhu,W=WUDHU_ARTICLE;
  const sv=useRef(null),tops=useRef([]),seen=useRef(start||0),jumped=useRef(false);
  const sy=useSharedValue(0),total=useSharedValue(1);
- const barH=ins.top+56,pad=24,colW=Math.min(winW,600),archW=colW-pad*2,heroH=Math.round(Math.min(archW*1.22,winH*.62));
+ const barH=ins.top+56,pad=24,colW=Math.min(winW,600),archW=colW-pad*2,heroH=Math.round(Math.min(archW*1.15,winH*.6));
  const onScroll=e=>{const{contentOffset:{y},contentSize:{height},layoutMeasurement:{height:vh}}=e.nativeEvent;sy.value=y;total.value=Math.max(1,height-vh);
   // A section counts as read once its heading passes the middle of the screen.
   let k=-1;tops.current.forEach((t,i)=>{if(t!=null&&t<y+vh*.5)k=i});
@@ -1600,9 +1600,11 @@ function WudhuArticle({start,finish,close}){
  const barStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[heroH-80,heroH],[0,1],Extrapolation.CLAMP)}));
  const progStyle=useAnimatedStyle(()=>({width:`${Math.min(100,Math.max(0,sy.value/total.value*100))}%`}));
  const heroStyle=useAnimatedStyle(()=>({transform:[{translateY:interpolate(sy.value,[0,heroH],[0,heroH*.18],Extrapolation.CLAMP)},{scale:interpolate(sy.value,[-200,0,heroH],[1.25,1.08,1.08],Extrapolation.CLAMP)}]}));
- // Arched frame, like a mihrab window: the photo sits inside a hairline arch offset by a few pixels.
- const Arch=({h,children,style})=>{const r=archW/2;return<View style={[{marginHorizontal:pad,padding:7,borderWidth:1,borderColor:c.line,borderTopLeftRadius:r+7,borderTopRightRadius:r+7,borderBottomLeftRadius:16,borderBottomRightRadius:16},style]}>
-  <View style={{height:h-16,overflow:'hidden',backgroundColor:c.tint,borderTopLeftRadius:r,borderTopRightRadius:r,borderBottomLeftRadius:10,borderBottomRightRadius:10}}>{children}</View></View>};
+ // Photo frame: soft rounded photo with a tinted block offset behind it. side alternates for rhythm.
+ const Frame=({h,side='right',w=archW,children,style})=>{const o=10,left=side==='left';
+  return<View style={[{width:w,height:h,alignSelf:left?'flex-end':'flex-start',marginLeft:left?0:pad,marginRight:left?pad+o:0,marginBottom:o},style]}>
+   <View style={{position:'absolute',top:o,bottom:-o,left:left?-o:o,right:left?o:-o,borderRadius:22,backgroundColor:c.block}}/>
+   <View style={{flex:1,borderRadius:22,overflow:'hidden',backgroundColor:c.tint}}>{children}</View></View>};
  const Drops=({x})=><View style={{flexDirection:'row',alignItems:'center',gap:6,marginBottom:12}}><View style={{flexDirection:'row',gap:2}}>{Array.from({length:x},(_,k)=><Ic key={k} n="water" s={11} c={c.accent}/>)}</View><T style={{fontSize:11,fontWeight:'600',letterSpacing:1.4,color:c.mut}}>{x===1?'ONCE':`${x} TIMES`}</T></View>;
  const speak=t=>Speech.speak(t,{language:'ar-SA',rate:.7});
  const Kicker=({children,style})=><T style={[{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.accent},style]}>{children}</T>;
@@ -1613,9 +1615,9 @@ function WudhuArticle({start,finish,close}){
   <ScrollView ref={sv} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:ins.bottom+40}}>
    <View style={{width:'100%',maxWidth:600,alignSelf:'center'}}>
     {/* Hero: full-bleed photo, title set below it */}
-    <Arch h={heroH} style={{marginTop:barH+4}}>
+    <Frame h={heroH} w={archW-10} style={{marginTop:barH+4}}>
      <A.Image source={WUDHU_IMAGES[0]} accessibilityLabel="Preparing for wudhu beside a stone basin" resizeMode="cover" style={[{position:'absolute',top:0,left:0,width:'100%',height:'100%'},heroStyle]}/>
-    </Arch>
+    </Frame>
     <View style={{paddingHorizontal:pad,paddingTop:30,alignItems:'center'}}>
      <Kicker>A GUIDE TO PURIFICATION</Kicker>
      <T serif style={{fontSize:48,lineHeight:54,color:c.ink,marginTop:8,letterSpacing:-.5,textAlign:'center'}}>Wudhu</T>
@@ -1629,7 +1631,7 @@ function WudhuArticle({start,finish,close}){
     </View>
     {/* Steps: full-bleed photo, numeral, title, one line */}
     {g.steps.map((st,i)=><View key={st.t} onLayout={e=>place(i,e.nativeEvent.layout.y)} style={{marginTop:i?64:56}}>
-     {i>0&&<Arch h={Math.round(archW*1.08)} style={{marginBottom:26}}><Image source={WUDHU_IMAGES[i]} accessibilityLabel={`${st.t} illustration`} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></Arch>}
+     {i>0&&<Frame h={Math.round(archW*.82*1.1)} w={Math.round(archW*.82)} side={i%2?'right':'left'} style={{marginBottom:34}}><Image source={WUDHU_IMAGES[i]} accessibilityLabel={`${st.t} illustration`} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></Frame>}
      <View style={{paddingHorizontal:pad}}>
       <View style={{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'}}>
        <T serif style={{fontSize:56,lineHeight:58,color:c.accent,fontWeight:'400'}}>{num(i)}</T>
