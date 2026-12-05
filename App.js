@@ -15,7 +15,7 @@ import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA} from './lib/core';
 import {COURSE} from './lib/learning';
 import {STORIES,DUAS,ayahOfDay,duaForNow} from './lib/content';
-import {VIDEO_SHELVES,ytThumb,ytWatch,ytEmbed,ytEmbedList,ytList} from './lib/videos';
+import {VIDEO_SHELVES,courseLessons,courseSections,ytThumb,ytWatch,ytEmbed,ytList} from './lib/videos';
 import {getCommunityQuestion,listCommunityQuestions,QUESTION_CATEGORIES,submitCommunityQuestion,supabaseConfigured} from './lib/communityQuestions';
 
 if(Platform.OS==='web'&&typeof document!=='undefined'){const st=document.createElement('style');st.textContent='*{-webkit-tap-highlight-color:transparent}html,body{overscroll-behavior:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}';document.head.appendChild(st)}
@@ -450,25 +450,33 @@ function LearnSegments(){
  </View>
 }
 
-/* ---------- Go deeper: tafsir and fiqh video playlists ---------- */
-const plWatched=(pl,s)=>pl.videos.filter(v=>(s.watched||{})[v.id]).length;
-const plMins=pl=>pl.videos.reduce((n,v)=>n+(v.min||0),0);
+/* ---------- Go deeper: tafsir and fiqh video courses ---------- */
+const lessonSeen=(l,s)=>!!(s.watched||{})[l.key];
+const courseStats=(c,s)=>{const ls=courseLessons(c),done=ls.filter(l=>lessonSeen(l,s)).length,next=ls.find(l=>!lessonSeen(l,s));return{ls,done,total:ls.length,next,pct:ls.length?done/ls.length:0}};
+const courseThumb=c=>{const l=c.lessons.find(x=>x.id);return l&&ytThumb(l.id)};
 
-function PlaylistCard({pl,shelf,onOpen}){
- const{P,s}=useContext(Ctx),w=plWatched(pl,s),n=Math.max(pl.count||0,pl.videos.length),first=pl.videos[0];
- return<Pressable accessibilityRole="button" accessibilityLabel={`${pl.title}, ${pl.teacher}, ${n} videos${w?`, ${w} watched`:''}`} onPress={()=>{haptic.tap();onOpen(pl)}} style={[{width:236,borderRadius:22,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
-  <View style={{height:132,backgroundColor:shelf.color}}>
-   {first&&<Image source={{uri:ytThumb(first.id)}} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>}
-   <View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,.18)'}}/>
-   <View style={{position:'absolute',right:10,bottom:10,flexDirection:'row',alignItems:'center',gap:5,paddingHorizontal:9,height:26,borderRadius:99,backgroundColor:'rgba(0,0,0,.62)'}}><Ionicons name="play" size={12} color="#fff"/><T raw style={{color:'#fff',fontSize:12,fontWeight:'700'}}>{n} videos</T></View>
-   <View style={{position:'absolute',left:10,top:10,paddingHorizontal:9,height:24,borderRadius:99,justifyContent:'center',backgroundColor:'rgba(255,255,255,.92)'}}><T raw style={{fontSize:11,fontWeight:'700',letterSpacing:.4,color:shelf.color}}>{(pl.level||'Intermediate').toUpperCase()}</T></View>
+function CourseCard({c,shelf,onOpen}){
+ const{P,s}=useContext(Ctx),{done,total,next,pct}=courseStats(c,s),th=courseThumb(c),started=done>0,finished=!next;
+ const cta=finished?'Watch again':started?`Continue · Lesson ${next.n}`:'Start course';
+ return<Pressable accessibilityRole="button" accessibilityLabel={`${c.title}, ${c.teacher}, ${total} lessons, ${done} complete. ${cta}`} onPress={()=>{haptic.tap();onOpen(c)}} style={[{borderRadius:24,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+  <View style={{flexDirection:'row',gap:14,padding:14}}>
+   <View style={{width:112,aspectRatio:16/9,borderRadius:14,overflow:'hidden',backgroundColor:shelf.color,alignSelf:'flex-start'}}>
+    {th&&<Image source={{uri:th}} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>}
+    <View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,.2)',alignItems:'center',justifyContent:'center'}}><Ionicons name="play" size={20} color="#fff"/></View>
+   </View>
+   <View style={{flex:1,minWidth:0}}>
+    <T raw style={{fontSize:11,fontWeight:'700',letterSpacing:.8,color:P.clay}}>{(c.level||'Intermediate').toUpperCase()} · {total} LESSONS</T>
+    <T serif numberOfLines={2} style={{fontSize:19,lineHeight:24,marginTop:3}}>{rich(c.title)}</T>
+    <M numberOfLines={2} style={{fontSize:13,lineHeight:18,marginTop:2}}>{c.teacher}</M>
+   </View>
   </View>
-  <View style={{padding:14}}>
-   <T serif numberOfLines={2} style={{fontSize:17,lineHeight:22}}>{rich(pl.title)}</T>
-   <M numberOfLines={1} style={{fontSize:13,marginTop:3}}>{pl.teacher}</M>
-   <View style={{flexDirection:'row',alignItems:'center',gap:8,marginTop:10}}>
-    <View style={{flex:1,height:4,borderRadius:2,backgroundColor:P.line,overflow:'hidden'}}><View style={{height:4,width:`${n?w/n*100:0}%`,backgroundColor:P.clay}}/></View>
-    <T raw style={{fontSize:12,color:P.mut}}>{w?`${w}/${n}`:plMins(pl)?`${Math.max(1,Math.round(plMins(pl)/60*10)/10)} h`:'New'}</T>
+  <View style={{paddingHorizontal:14,paddingBottom:14}}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+    <View style={{flex:1,height:6,borderRadius:3,backgroundColor:P.line,overflow:'hidden'}}><View style={{height:6,width:`${pct*100}%`,borderRadius:3,backgroundColor:finished?OK_GREEN:P.clay}}/></View>
+    <T raw style={{fontSize:12,color:P.mut,minWidth:60,textAlign:'right'}}>{done} of {total}</T>
+   </View>
+   <View style={{marginTop:12,minHeight:44,borderRadius:14,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,backgroundColor:started?P.clay:tint(P.clay,.12)}}>
+    <Ionicons name={finished?'refresh':'play'} size={15} color={started?'#fff':P.clay}/><T style={{fontSize:15,fontWeight:'700',color:started?'#fff':P.clay}}>{cta}</T>
    </View>
   </View>
  </Pressable>
@@ -479,7 +487,7 @@ function Watch(){
  const doneCount=FLAT.filter(l=>lessonDone(l,s)).length;
  return<View style={{marginHorizontal:2}}>
   <T serif style={{fontSize:32,lineHeight:38}}>Go deeper</T>
-  <M style={{fontSize:15,lineHeight:21,marginTop:4}}>Tafsir and fiqh from trusted teachers, for when you’re ready for more.</M>
+  <M style={{fontSize:15,lineHeight:21,marginTop:4}}>Courses in tafsir and fiqh from trusted teachers, lesson by lesson.</M>
   {doneCount<8&&<View style={[{flexDirection:'row',gap:12,alignItems:'center',marginTop:18,padding:14,borderRadius:18,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
    <Ic n="compass-outline" s={20} c={P.clay}/><T style={{flex:1,fontSize:14,lineHeight:20}}>These go beyond the basics. If you’re new, the Path is the best place to start.</T>
   </View>}
@@ -488,71 +496,102 @@ function Watch(){
     <View style={{width:34,height:34,borderRadius:11,backgroundColor:sh.color,alignItems:'center',justifyContent:'center'}}><Ionicons name={sh.icon} size={18} color="#fff"/></View>
     <View style={{flex:1}}><T style={{fontSize:19,fontWeight:'700'}}>{sh.title}</T><M style={{fontSize:13}}>{sh.sub}</M></View>
    </View>
-   {sh.playlists.length?<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingRight:8}} style={{marginHorizontal:-2}}>
-    {sh.playlists.map(pl=><PlaylistCard key={pl.id} pl={pl} shelf={sh} onOpen={p=>setOpen({pl:p,shelf:sh})}/>)}
-   </ScrollView>
+   {sh.courses.length?<View style={{gap:12}}>{sh.courses.map(c=><CourseCard key={c.id} c={c} shelf={sh} onOpen={x=>setOpen({c:x,shelf:sh})}/>)}</View>
    :<View style={{borderRadius:20,borderWidth:1.5,borderStyle:'dashed',borderColor:P.line,padding:18,alignItems:'center',backgroundColor:P.soft}}>
-    <Ic n="play-circle-outline" s={26} c={P.mut}/><T style={{fontSize:15,fontWeight:'600',marginTop:6}}>Playlists coming soon</T><M style={{fontSize:13,textAlign:'center',marginTop:2}}>We’re choosing {sh.title.toLowerCase()} series from teachers we trust.</M>
+    <Ic n="play-circle-outline" s={26} c={P.mut}/><T style={{fontSize:15,fontWeight:'600',marginTop:6}}>Courses coming soon</T><M style={{fontSize:13,textAlign:'center',marginTop:2}}>We’re choosing {sh.title.toLowerCase()} courses from teachers we trust.</M>
    </View>}
   </View>)}
   <M style={{fontSize:13,lineHeight:19,textAlign:'center',marginTop:26,paddingHorizontal:12}}>Where scholars differ, follow what your local teacher advises.</M>
-  <PlaylistView open={open} close={()=>setOpen(null)}/>
+  <CourseView open={open} close={()=>setOpen(null)}/>
  </View>
 }
 
-/* The player: on the web the video plays inline; on phones it opens in YouTube. */
-function VideoFrame({id,list}){
- if(Platform.OS==='web')return React.createElement('iframe',{key:id||list,src:list?ytEmbedList(list):ytEmbed(id),title:'Video player',allow:'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen',allowFullScreen:true,style:{border:0,width:'100%',height:'100%',display:'block'}});
- return<Pressable accessibilityRole="button" accessibilityLabel="Play in YouTube" onPress={()=>Linking.openURL(list?ytList(list):ytWatch(id))} style={{flex:1}}>
+/* The player: on the web the video plays inline; on phones it opens in YouTube.
+   A lesson with no video id yet shows a card that opens the course playlist on YouTube. */
+function VideoFrame({lesson,c,color}){
+ const id=lesson&&lesson.id;
+ if(!id)return<View style={{flex:1,backgroundColor:color,alignItems:'center',justifyContent:'center',padding:20}}>
+  <T raw style={{color:'rgba(255,255,255,.75)',fontSize:12,fontWeight:'700',letterSpacing:1}}>LESSON {lesson&&lesson.n}</T>
+  <T raw style={{color:'#fff',fontSize:16,fontWeight:'600',textAlign:'center',marginTop:6,marginBottom:14}}>This lesson plays on YouTube for now</T>
+  {c.youtube?<Pressable accessibilityRole="link" onPress={()=>Linking.openURL(ytList(c.youtube))} style={{flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:16,minHeight:42,borderRadius:99,backgroundColor:'#fff'}}><Ionicons name="logo-youtube" size={18} color={color}/><T raw style={{fontSize:14,fontWeight:'700',color}}>Open the course playlist</T></Pressable>:null}
+ </View>;
+ if(Platform.OS==='web')return React.createElement('iframe',{key:id,src:ytEmbed(id),title:`Lesson ${lesson.n}: ${lesson.title}`,allow:'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen',allowFullScreen:true,style:{border:0,width:'100%',height:'100%',display:'block'}});
+ return<Pressable accessibilityRole="button" accessibilityLabel="Play in YouTube" onPress={()=>Linking.openURL(ytWatch(id,c.youtube))} style={{flex:1}}>
   <Image source={{uri:ytThumb(id)}} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>
   <View style={{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center',backgroundColor:'rgba(0,0,0,.25)'}}><View style={{width:64,height:64,borderRadius:32,backgroundColor:'rgba(0,0,0,.6)',alignItems:'center',justifyContent:'center'}}><Ionicons name="play" size={30} color="#fff"/></View></View>
  </Pressable>
 }
 
-function PlaylistView({open,close}){
- const{P,s,up}=useContext(Ctx),ins=useSafeAreaInsets(),reduced=useReducedMotion();
- const pl=open&&open.pl,sh=open&&open.shelf;
+function LessonRow({l,i,on,seen,color,dark,onPress}){
+ const{P}=useContext(Ctx);
+ return<Pressable noScale accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`Lesson ${l.n}: ${l.title}${seen?', complete':''}${on?', playing':''}`} onPress={onPress}
+  style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:14,paddingVertical:12,minHeight:56,borderTopWidth:i?1:0,borderColor:P.line,backgroundColor:on?tint(color,dark?.3:.1):'transparent'}}>
+  <View style={{width:32,height:32,borderRadius:16,alignItems:'center',justifyContent:'center',backgroundColor:seen?OK_GREEN:on?color:'transparent',borderWidth:seen||on?0:1.5,borderColor:P.line}}>
+   {seen?<Ionicons name="checkmark" size={18} color="#fff"/>:on?<Ionicons name="play" size={14} color="#fff"/>:<T raw style={{fontSize:13,fontWeight:'700',color:P.mut}}>{l.n}</T>}
+  </View>
+  <View style={{flex:1,minWidth:0}}>
+   <T numberOfLines={2} style={{fontSize:15,lineHeight:20,fontWeight:on?'700':'500'}}>{rich(l.title)}</T>
+   {(l.min||!l.id)?<M style={{fontSize:12,marginTop:1}}>{[l.min&&`${l.min} min`,!l.id&&'On YouTube'].filter(Boolean).join(' · ')}</M>:null}
+  </View>
+  {on&&<T raw style={{fontSize:11,fontWeight:'700',letterSpacing:.6,color:dark?'#fff':color}}>NOW</T>}
+ </Pressable>
+}
+
+function CourseView({open,close}){
+ const{P,s,up}=useContext(Ctx),ins=useSafeAreaInsets(),reduced=useReducedMotion(),scroll=useRef(null);
+ const c=open&&open.c,sh=open&&open.shelf;
  const[cur,setCur]=useState(0);
- useEffect(()=>{if(pl){const i=pl.videos.findIndex(v=>!(s.watched||{})[v.id]);setCur(i<0?0:i)}},[pl&&pl.id]);
- if(!pl)return null;
- const watched=s.watched||{},series=cur===-1,v=series?null:pl.videos[cur],w=plWatched(pl,s),n=pl.videos.length,total=Math.max(pl.count||0,n),more=pl.youtube&&total>n,dark=!!P.isDark;
- const mark=(id,on=true)=>up(o=>({watched:{...(o.watched||{}),[id]:on||undefined}}));
- const play=i=>{haptic.tap();setCur(i)};
+ useEffect(()=>{if(c){const ls=courseLessons(c),i=ls.findIndex(l=>!lessonSeen(l,s));setCur(i<0?0:i)}},[c&&c.id]);
+ if(!c)return null;
+ const{ls,done,total,pct}=courseStats(c,s),l=ls[cur]||ls[0],seen=lessonSeen(l,s),last=cur>=total-1,dark=!!P.isDark,finished=done===total;
+ const mark=(k,on=true)=>up(o=>({watched:{...(o.watched||{}),[k]:on||undefined}}));
+ const play=i=>{haptic.tap();setCur(i);scroll.current&&scroll.current.scrollTo({y:0,animated:!reduced})};
+ const completeNext=()=>{haptic.ok();mark(l.key);if(!last)play(cur+1)};
+ const secs=courseSections(c,ls);
  return<Modal visible animationType="slide" onRequestClose={close}>
   <GlassCtx.Provider value={dark}>
   <View style={{flex:1,backgroundColor:P.shade}}>
    <StatusBar barStyle={dark?'light-content':'dark-content'}/>
    <View style={{paddingTop:ins.top+8,paddingHorizontal:14,paddingBottom:10,flexDirection:'row',alignItems:'center',gap:12}}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Close playlist" onPress={close} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="chevron-down" s={22} c={P.ink}/></Pressable>
-    <View style={{flex:1}}><T raw numberOfLines={1} style={{fontSize:12,fontWeight:'700',letterSpacing:1,color:P.clay}}>{sh.title.toUpperCase()} · {(pl.level||'Intermediate').toUpperCase()}</T><T numberOfLines={1} style={{fontSize:15,fontWeight:'600'}}>{rich(pl.title)}</T></View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close course" onPress={close} hitSlop={8} style={[{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}><Ic n="chevron-down" s={22} c={P.ink}/></Pressable>
+    <View style={{flex:1}}><T raw numberOfLines={1} style={{fontSize:12,fontWeight:'700',letterSpacing:1,color:P.clay}}>{sh.title.toUpperCase()} COURSE</T><T numberOfLines={1} style={{fontSize:15,fontWeight:'600'}}>{rich(c.title)}</T></View>
    </View>
-   <View style={{width:'100%',aspectRatio:16/9,backgroundColor:'#000'}}>{series?<VideoFrame id={pl.videos[0]&&pl.videos[0].id} list={pl.youtube}/>:v&&<VideoFrame id={v.id}/>}</View>
-   <ScrollView contentContainerStyle={{padding:18,paddingBottom:40+ins.bottom}} showsVerticalScrollIndicator={false}>
+   <View style={{width:'100%',aspectRatio:16/9,backgroundColor:'#000'}}><VideoFrame lesson={l} c={c} color={sh.color}/></View>
+   <ScrollView ref={scroll} contentContainerStyle={{padding:18,paddingBottom:40+ins.bottom}} showsVerticalScrollIndicator={false}>
     <A.View key={cur} style={enter(reduced,240,8)}>
-     <T raw style={{fontSize:13,color:P.mut}}>{series?`Full series · ${total} videos`:`Episode ${cur+1} of ${total}${v&&v.min?` · ${v.min} min`:''}`}</T>
-     <T serif style={{fontSize:24,lineHeight:30,marginTop:4}}>{series?'Watch the whole series':v?rich(v.title):''}</T>
-     {series?<M style={{fontSize:14,lineHeight:20,marginTop:6}}>{Platform.OS==='web'?'Use the player’s next button to move through the lessons.':'Opens the full playlist in YouTube.'}</M>:<View style={{flexDirection:'row',gap:10,marginTop:14}}>
-      <Pressable accessibilityRole="button" onPress={()=>{haptic.select();mark(v.id,!watched[v.id])}} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:14,minHeight:42,borderRadius:99,borderWidth:1,borderColor:watched[v.id]?OK_GREEN:P.line,backgroundColor:watched[v.id]?tint(OK_GREEN,.14):P.card}}>
-       <Ic n={watched[v.id]?'checkmark-circle':'ellipse-outline'} s={18} c={watched[v.id]?(dark?'#8FD18A':OK_GREEN):P.mut}/><T style={{fontSize:14,fontWeight:'600'}}>{watched[v.id]?'Watched':'Mark as watched'}</T>
-      </Pressable>
-      {(cur<n-1||more)&&<Pressable accessibilityRole="button" onPress={()=>{mark(v.id);play(cur<n-1?cur+1:-1)}} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:14,minHeight:42,borderRadius:99,backgroundColor:P.clay}}><T style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Next</T><Ionicons name="play-skip-forward" size={15} color="#fff"/></Pressable>}
-     </View>}
+     <T raw style={{fontSize:13,color:P.mut}}>Lesson {l.n} of {total}{l.min?` · ${l.min} min`:''}</T>
+     <T serif style={{fontSize:24,lineHeight:30,marginTop:4}}>{rich(l.title)}</T>
+     <View style={{flexDirection:'row',gap:10,marginTop:14,flexWrap:'wrap'}}>
+      {seen&&!last?<Pressable accessibilityRole="button" onPress={()=>play(cur+1)} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:16,minHeight:44,borderRadius:99,backgroundColor:P.clay}}><T style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Next lesson</T><Ionicons name="arrow-forward" size={16} color="#fff"/></Pressable>
+      :!seen?<Pressable accessibilityRole="button" onPress={completeNext} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:16,minHeight:44,borderRadius:99,backgroundColor:P.clay}}><Ionicons name="checkmark" size={17} color="#fff"/><T style={{fontSize:14,fontWeight:'700',color:'#fff'}}>{last?'Complete course':'Complete & next'}</T></Pressable>:null}
+      {seen&&<Pressable accessibilityRole="button" accessibilityLabel="Completed. Tap to mark as not done" onPress={()=>{haptic.select();mark(l.key,false)}} style={{flexDirection:'row',alignItems:'center',gap:7,paddingHorizontal:14,minHeight:44,borderRadius:99,borderWidth:1,borderColor:OK_GREEN,backgroundColor:tint(OK_GREEN,.14)}}>
+       <Ic n="checkmark-circle" s={18} c={dark?'#8FD18A':OK_GREEN}/><T style={{fontSize:14,fontWeight:'600'}}>Completed</T>
+      </Pressable>}
+     </View>
     </A.View>
-    {pl.about?<T style={{fontSize:15,lineHeight:22,marginTop:18}}>{rich(pl.about)}</T>:null}
-    <M style={{fontSize:13,marginTop:6}}>{pl.teacher}{pl.youtube?' · ':''}{pl.youtube?<T raw onPress={()=>Linking.openURL(`https://www.youtube.com/playlist?list=${pl.youtube}`)} style={{fontSize:13,color:P.clay,fontWeight:'600'}}>Open in YouTube</T>:null}</M>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:24,marginBottom:8}}><T style={{fontSize:18,fontWeight:'700'}}>Episodes</T><M style={{fontSize:13}}>{w} of {total} watched</M></View>
-    <View style={[{borderRadius:20,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
-     {pl.videos.map((x,i)=>{const on=i===cur,seen=!!watched[x.id];return<Pressable key={x.id} noScale accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`Episode ${i+1}: ${x.title}${seen?', watched':''}`} onPress={()=>play(i)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderTopWidth:i?1:0,borderColor:P.line,backgroundColor:on?tint(sh.color,dark?.3:.1):'transparent'}}>
-      <View style={{width:96,aspectRatio:16/9,borderRadius:10,overflow:'hidden',backgroundColor:sh.color}}><Image source={{uri:ytThumb(x.id)}} accessible={false} style={{width:'100%',height:'100%'}}/>{on&&<View style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,.45)',alignItems:'center',justifyContent:'center'}}><Ionicons name="volume-medium" size={18} color="#fff"/></View>}</View>
-      <View style={{flex:1}}><T numberOfLines={2} style={{fontSize:15,lineHeight:20,fontWeight:on?'700':'500'}}>{i+1}. {rich(x.title)}</T><M style={{fontSize:12,marginTop:2}}>{x.min?`${x.min} min`:''}</M></View>
-      {seen&&<Ic n="checkmark-circle" s={20} c={dark?'#8FD18A':OK_GREEN}/>}
-     </Pressable>})}
-     {more&&<Pressable noScale accessibilityRole="button" accessibilityState={{selected:series}} accessibilityLabel={`Play the full series, ${total} videos`} onPress={()=>play(-1)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:12,borderTopWidth:1,borderColor:P.line,backgroundColor:series?tint(sh.color,dark?.3:.1):'transparent'}}>
-      <View style={{width:96,aspectRatio:16/9,borderRadius:10,backgroundColor:sh.color,alignItems:'center',justifyContent:'center'}}><Ionicons name="list" size={22} color="#fff"/></View>
-      <View style={{flex:1}}><T style={{fontSize:15,lineHeight:20,fontWeight:series?'700':'600'}}>{n===1?`Lessons 2–${total}`:`Lessons ${n+1}–${total}`}</T><M style={{fontSize:12,marginTop:2}}>Play the full series</M></View>
-      <Ic n="chevron-forward" s={18} c={P.mut}/>
-     </Pressable>}
+    {finished&&<View style={[{flexDirection:'row',alignItems:'center',gap:12,marginTop:20,padding:14,borderRadius:18,backgroundColor:tint(OK_GREEN,.14),borderWidth:1,borderColor:tint(OK_GREEN,.4)}]}>
+     <Ic n="ribbon-outline" s={24} c={dark?'#8FD18A':OK_GREEN}/><View style={{flex:1}}><T style={{fontSize:15,fontWeight:'700'}}>Course complete. Mā shāʾ Allāh!</T><M style={{fontSize:13,marginTop:1}}>Keep revising with your local teacher.</M></View>
+    </View>}
+    <View style={[{marginTop:22,padding:16,borderRadius:20,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+     <T serif style={{fontSize:20,lineHeight:26}}>{rich(c.title)}</T>
+     <M style={{fontSize:13,marginTop:2}}>{c.teacher}</M>
+     <View style={{flexDirection:'row',gap:8,marginTop:10,flexWrap:'wrap'}}>
+      {[c.level||'Intermediate',`${total} lessons`].map(t=><View key={t} style={{paddingHorizontal:10,height:26,borderRadius:99,justifyContent:'center',backgroundColor:tint(sh.color,dark?.45:.12)}}><T raw style={{fontSize:12,fontWeight:'700',color:dark?'#fff':sh.color}}>{t}</T></View>)}
+     </View>
+     {c.about?<T style={{fontSize:15,lineHeight:22,marginTop:12}}>{rich(c.about)}</T>:null}
+     <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:14}}>
+      <View style={{flex:1,height:6,borderRadius:3,backgroundColor:P.line,overflow:'hidden'}}><View style={{height:6,width:`${pct*100}%`,borderRadius:3,backgroundColor:finished?OK_GREEN:P.clay}}/></View>
+      <T raw style={{fontSize:12,color:P.mut}}>{Math.round(pct*100)}% complete</T>
+     </View>
+     {c.youtube?<T raw onPress={()=>Linking.openURL(ytList(c.youtube))} style={{fontSize:13,color:P.clay,fontWeight:'600',marginTop:12}}>Open in YouTube</T>:null}
     </View>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:26,marginBottom:10}}><T style={{fontSize:18,fontWeight:'700'}}>Course content</T><M style={{fontSize:13}}>{done} of {total} complete</M></View>
+    {secs.map((sec,si)=><View key={si} style={{marginTop:si?16:0}}>
+     {sec.title&&<T raw style={{fontSize:12,fontWeight:'700',letterSpacing:.8,color:P.mut,marginBottom:8}}>{`PART ${si+1} · ${sec.title.toUpperCase()}`}</T>}
+     <View style={[{borderRadius:20,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+      {sec.lessons.map((x,i)=><LessonRow key={x.key} l={x} i={i} on={x.n-1===cur} seen={lessonSeen(x,s)} color={sh.color} dark={dark} onPress={()=>play(x.n-1)}/>)}
+     </View>
+    </View>)}
    </ScrollView>
   </View>
   </GlassCtx.Provider>
