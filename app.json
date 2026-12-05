@@ -19,6 +19,9 @@
     },
     "plugins": [
       "expo-font"
-    ]
+    ],
+    "web": {
+      "output": "single"
+    }
   }
 }
