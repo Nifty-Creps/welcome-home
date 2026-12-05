@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
 import * as Notifications from 'expo-notifications';
-import A,{FadeIn,useReducedMotion,ReducedMotionConfig,ReduceMotion} from 'react-native-reanimated';
+import A,{FadeIn,useReducedMotion,ReducedMotionConfig,ReduceMotion,useSharedValue,useAnimatedStyle,useAnimatedScrollHandler,interpolate,Extrapolation} from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import {useFonts,Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic} from '@expo-google-fonts/lora';
 import {Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold} from '@expo-google-fonts/inter';
@@ -20,7 +20,10 @@ if(Platform.OS==='web'&&typeof document!=='undefined'){const st=document.createE
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
 
 const LIGHT={bg:'#F7F5F1',card:'#fff',ink:'#26211E',mut:'#6F655E',line:'#F0EDE8',clay:'#6F2E22',soft:'#EFE9E6',dk:'#26211E',dkt:'#fff'};
+/* Immersive palette: the tab sits on a shaded photo, cards are frosted glass, text is light. */
+const GLASS=Platform.OS==='web'?{backdropFilter:'blur(18px) saturate(140%)',WebkitBackdropFilter:'blur(18px) saturate(140%)'}:null;
 const DARK={bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322C',clay:'#B5533F',soft:'#33291F',dk:'#F2ECE6',dkt:'#1A1613'};
+const SCENE_P={...DARK,card:'rgba(255,255,255,.10)',line:'rgba(255,255,255,.16)',soft:'rgba(255,255,255,.12)',ink:'#FBF7F2',mut:'rgba(255,255,255,.74)',clay:'#C4614A',glass:true};
 const SERIF=Platform.select({ios:'Georgia',android:'serif',web:'Georgia',default:'serif'});
 const DEF={name:'',first:Date.now(),done:[],prog:{},rsvp:{},prayed:{},rem:false,loc:{lat:51.5074,lng:-0.1278,name:'London'},order:null,asked:[],quranVerse:0,quranBookmarks:[],quranAyahSaved:false,quranTafseerProgress:1,days:[],fatihaProg:0,lessons:{}};
 const SALAH_IMAGES=[
@@ -76,7 +79,11 @@ const LORA={400:'Lora_400Regular',500:'Lora_500Medium',600:'Lora_600SemiBold',70
 const INTER={400:'Inter_400Regular',500:'Inter_500Medium',600:'Inter_600SemiBold',700:'Inter_700Bold',800:'Inter_800ExtraBold'};
 const face=f=>{if(f.fontFamily&&f.fontFamily!==SERIF)return f;const k=w(f.fontWeight),it=f.fontStyle==='italic';
  const fam=f.fontFamily===SERIF?(it?LORA_I[k]:LORA[Math.min(k,700)]):INTER[k];const{fontWeight,fontStyle,...r}=f;return{...r,fontFamily:fam,...(it&&f.fontFamily!==SERIF?{fontStyle:'italic'}:null)}};
-const T=({style,serif,raw,...p})=>{const{P}=useContext(Ctx);const f=StyleSheet.flatten([{color:P.ink,fontSize:14},serif&&{fontFamily:SERIF},style])||{};const fs=fit(f.fontSize,raw),d=fs-f.fontSize;
+/* On the photo backdrop, dark hard-coded text colours are lifted so they stay readable on glass. */
+const GlassCtx=createContext(false);
+const lift=c=>{if(typeof c!=='string'||c[0]!=='#')return c;let h=c.slice(1);if(h.length===3)h=h.split('').map(x=>x+x).join('');const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255);
+ const L=.2126*n[0]+.7152*n[1]+.0722*n[2];if(L>=.42)return c;const m=n.map(v=>Math.round((v+(1-v)*.62)*255));return`rgb(${m[0]},${m[1]},${m[2]})`};
+const T=({style,serif,raw,keep,...p})=>{const{P}=useContext(Ctx),onGlass=useContext(GlassCtx);const f0=StyleSheet.flatten([{color:P.ink,fontSize:14},serif&&{fontFamily:SERIF},style])||{};const f=onGlass&&!keep?{...f0,color:lift(f0.color)}:f0;const fs=fit(f.fontSize,raw),d=fs-f.fontSize;
  const big=fs>=22;const lh=f.lineHeight!=null?f.lineHeight+d*1.3:Math.round(fs*(big?1.18:1.38));
  return<Text maxFontSizeMultiplier={1.35} {...p} style={{...face(f),fontSize:fs,lineHeight:lh,...(big&&serif&&f.letterSpacing==null?{letterSpacing:-0.4}:null)}}/>};
 const M=({style,...p})=>{const{P}=useContext(Ctx);return<T {...p} style={[{color:P.mut,fontSize:12},style]}/>};
@@ -101,8 +108,8 @@ const Pressable=React.forwardRef(({style,noScale,onPressIn,onPressOut,...p},ref)
  return<APressable ref={ref} pressRetentionOffset={16} {...p}
   onPressIn={e=>{live&&setDown(true);onPressIn&&onPressIn(e)}} onPressOut={e=>{setDown(false);onPressOut&&onPressOut(e)}}
   style={{...b,transform:tf,transitionProperty:'transform',transitionDuration:'120ms',transitionTimingFunction:EASE_OUT}}/>});
-const Ic=({n,s=22,c})=>{const{P}=useContext(Ctx);return<Ionicons name={n} size={s} color={c||P.ink} accessible={false} importantForAccessibility="no" aria-hidden/>};
-const Card=({style,...p})=>{const{P}=useContext(Ctx);return<View {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:24,padding:16,marginTop:12},style]}/>};
+const Ic=({n,s=22,c})=>{const{P}=useContext(Ctx),g=useContext(GlassCtx);return<Ionicons name={n} size={s} color={g?lift(c||P.ink):(c||P.ink)} accessible={false} importantForAccessibility="no" aria-hidden/>};
+const Card=({style,...p})=>{const{P}=useContext(Ctx);return<View {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:24,padding:16,marginTop:12},P.glass&&GLASS,style]}/>};
 const Btn=({label,onPress,dark,style,disabled})=>{const{P}=useContext(Ctx);return<Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[{backgroundColor:dark?P.dk:P.clay,borderRadius:99,paddingVertical:14,paddingHorizontal:18,minHeight:52,justifyContent:'center',alignItems:'center',opacity:disabled?0.6:1},style]}><T style={{color:dark?P.dkt:'#fff',fontWeight:'600',fontSize:15}}>{label}</T></Pressable>};
 const Round=({n,onPress,dim,s=44})=>{const{P}=useContext(Ctx);return<Pressable onPress={onPress} style={{width:s,height:s,borderRadius:s/2,borderWidth:1,borderColor:P.line,backgroundColor:P.card,alignItems:'center',justifyContent:'center',opacity:dim?.4:1}}><Ic n={n} s={18}/></Pressable>};
 const Chip=({label,on,onPress})=>{const{P}=useContext(Ctx);return<Pressable onPress={onPress} style={{paddingVertical:9,paddingHorizontal:16,minHeight:40,justifyContent:'center',borderRadius:99,borderWidth:1,borderColor:on?P.clay:P.line,backgroundColor:on?P.clay:P.card,marginRight:8}}><T style={{color:on?'#fff':P.ink}}>{label}</T></Pressable>};
@@ -158,6 +165,28 @@ const RIDGES={
 };
 const ridgePath=(peaks,base,W=400,H=300)=>{let d=`M0 ${H} L0 ${base}`;for(let x=0;x<=W;x+=8){let h=0;for(const[c,ht,sl]of peaks)h=Math.max(h,ht-Math.abs(x-c)*sl);h+=Math.sin(x*.21+base)*2.4+Math.sin(x*.07+1)*3.2+Math.sin(x*.53+base*.3)*1.1;d+=` L${x} ${(base-Math.max(0,h)).toFixed(1)}`}return d+` L${W} ${H} Z`};
 const STARS=Array.from({length:34},(_,i)=>[(i*97)%400,(i*53)%150+6,((i*31)%10)/10]);
+/* Full-screen backdrop: the tab's photo fills the screen under a shade tinted to the photo,
+   drifts very slowly, moves at a quarter of scroll speed and darkens as you read down. */
+const SHADE={home:'#0E2226',prayer:'#211A2E',learn:'#14222B',community:'#122019'};
+function Backdrop({tab,sy}){
+ const reduced=useReducedMotion(),photo=SCENE_PHOTOS[tab]||SCENE_PHOTOS.home,shade=SHADE[tab]||SHADE.home;
+ const move=useAnimatedStyle(()=>({transform:[{translateY:reduced?0:-Math.min(Math.max(sy.value,0),600)*.25}]}));
+ const deepen=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[0,320],[0,.55],Extrapolation.CLAMP)}));
+ return<View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:shade,overflow:'hidden'}}>
+  <A.View style={[{position:'absolute',left:0,right:0,top:0,height:'78%'},move]}>
+   <A.Image key={tab} source={photo} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%',...(reduced?{animationName:fadeKF,animationDuration:'240ms',animationFillMode:'both'}:{animationName:{from:{opacity:0,transform:[{scale:1.04}]},'8%':{opacity:1},to:{opacity:1,transform:[{scale:1.12}]}},animationDuration:'38s',animationTimingFunction:'ease-in-out',animationIterationCount:'infinite',animationDirection:'alternate',animationFillMode:'both'})}}/>
+  </A.View>
+  <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none" style={{position:'absolute'}}>
+   <Defs><SLinear id={`shade-${tab}`} x1="0" y1="0" x2="0" y2="1">
+    <Stop offset="0" stopColor="#000" stopOpacity=".3"/><Stop offset=".12" stopColor={shade} stopOpacity=".04"/>
+    <Stop offset=".26" stopColor={shade} stopOpacity=".42"/><Stop offset=".4" stopColor={shade} stopOpacity=".8"/><Stop offset=".6" stopColor={shade} stopOpacity=".94"/><Stop offset="1" stopColor={shade} stopOpacity="1"/>
+   </SLinear></Defs>
+   <Rect x="0" y="0" width="10" height="100" fill={`url(#shade-${tab})`}/>
+  </Svg>
+  <A.View style={[{...StyleSheet.absoluteFillObject,backgroundColor:shade},deepen]}/>
+ </View>
+}
+
 /* Photo scenes per tab (filled in when photos are added). Night uses its own photo when there is one. */
 const SCENE_PHOTOS={home:require('./assets/scene-home.jpg'),prayer:require('./assets/scene-prayer.jpg'),learn:require('./assets/scene-learn.jpg'),community:require('./assets/scene-community.jpg')};
 function Scene({tab,height}){
@@ -194,7 +223,7 @@ function Scene({tab,height}){
 /* ---------- app ---------- */
 export default function Root(){const[fontsReady]=useFonts({Lora_400Regular,Lora_500Medium,Lora_600SemiBold,Lora_700Bold,Lora_400Regular_Italic,Lora_500Medium_Italic,Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold});if(!fontsReady)return null;return<SafeAreaProvider><ReducedMotionConfig mode={ReduceMotion.System}/><App/></SafeAreaProvider>}
 function App(){
- const dark=Platform.OS!=='web'&&useColorScheme()==='dark',P=dark?DARK:LIGHT,ins=useSafeAreaInsets();
+ const dark=true,P=SCENE_P,ins=useSafeAreaInsets(),sy=useSharedValue(0),onScroll=useAnimatedScrollHandler(e=>{sy.value=e.contentOffset.y});
  const navMuted=P.mut;
  const[s,set]=useState(null),[tab,setTab]=useState('home'),[now,setNow]=useState(Date.now()),[guide,setGuide]=useState(null),[sheet,setSheet]=useState(null),[questionForm,setQuestionForm]=useState(false),[learnView,setLearnView]=useState('path'),[celebrate,setCelebrate]=useState(null),[lessonId,setLessonId]=useState(null);
  useEffect(()=>{AsyncStorage.getItem('st').then(v=>{const n={...DEF,...(v?JSON.parse(v):{})};set(n);AsyncStorage.setItem('st',JSON.stringify(n));if(!n.name)setSheet('name')})},[]);
@@ -218,8 +247,9 @@ function App(){
  const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
  const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['community','Community']];const askOpen=tab==='learn'&&learnView==='questions';
  return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle="light-content"/>
-  <ScrollView contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><Scene tab={tab} height={ins.top+290}/><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+236}}><V/></View></ScrollView>
-  <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,...(Platform.OS==='web'?{backgroundColor:dark?'rgba(26,22,19,.86)':'rgba(247,245,241,.86)',backdropFilter:'saturate(180%) blur(18px)'}:null)}}>
+  <Backdrop tab={tab} sy={sy}/>
+  <A.ScrollView key={tab} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+250}}><GlassCtx.Provider value={true}><V/></GlassCtx.Provider></View></A.ScrollView>
+  <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,backgroundColor:'rgba(14,11,9,.74)',...GLASS}}>
    {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':t[0]==='learn'?'book-open':'users';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<View style={{width:22,height:22}}><Feather name="moon" size={22} color={color}/><Feather name="plus" size={9} color={color} style={{position:'absolute',top:-2,right:-3}}/></View>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
   {askOpen&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
   <GuideView guide={guide} gs={gs} jump={jumpGuide} close={()=>setGuide(null)}/>
@@ -363,7 +393,7 @@ function Star8({size=24,color,opacity=1}){
 function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
  const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['duas','Duas','hand-left-outline'],['questions','Ask','chatbubbles-outline']];
- return<View accessibilityRole="tablist" style={{flexDirection:'row',backgroundColor:P.soft,borderRadius:99,padding:4,marginBottom:22}}>
+ return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.glass?'rgba(10,8,7,.38)':P.soft,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS]}>
   {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
    <T style={{fontSize:14,fontWeight:on?'600':'500',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
@@ -704,7 +734,7 @@ function StoryPoster({story,onOpen}){
     <T style={{color:'#FFFFFFCC',fontSize:13,fontWeight:'600'}}>Story of the week · {story.meta}</T>
     <T serif style={{color:'#fff',fontSize:32,lineHeight:38,marginTop:4}}>{story.title}</T>
     <T numberOfLines={2} style={{color:'#FFFFFFE0',fontSize:15,lineHeight:21,marginTop:6}}>{story.pages[0]}</T>
-    <View style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:14,backgroundColor:'#fff',borderRadius:99,paddingHorizontal:18,minHeight:44}}><T style={{fontSize:15,fontWeight:'700',color:'#2A211B'}}>Read the story</T><Ic n="arrow-forward" s={17} c="#2A211B"/></View>
+    <View style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:14,backgroundColor:'#fff',borderRadius:99,paddingHorizontal:18,minHeight:44}}><T keep style={{fontSize:15,fontWeight:'700',color:'#2A211B'}}>Read the story</T><Ic n="arrow-forward" s={17} c="#2A211B"/></View>
    </View>
   </View>
  </Pressable>
@@ -741,7 +771,7 @@ function StoryViewer({story,close}){
      <T serif style={{color:'#fff',fontSize:25,lineHeight:34}}>{story.reflection}</T>
      <View style={{flexDirection:'row',gap:10,marginTop:24}}>
       <Pressable accessibilityRole="button" onPress={()=>{fade.setValue(1);setPage(0)}} style={{flex:1,minHeight:50,borderRadius:99,borderWidth:2,borderColor:'#FFFFFF80',alignItems:'center',justifyContent:'center'}}><T style={{color:'#fff',fontWeight:'700',fontSize:15}}>Read again</T></Pressable>
-      <Pressable accessibilityRole="button" onPress={close} style={{flex:1,minHeight:50,borderRadius:99,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><T style={{color:'#2A211B',fontWeight:'700',fontSize:15}}>Done</T></Pressable>
+      <Pressable accessibilityRole="button" onPress={close} style={{flex:1,minHeight:50,borderRadius:99,backgroundColor:'#fff',alignItems:'center',justifyContent:'center'}}><T keep style={{color:'#2A211B',fontWeight:'700',fontSize:15}}>Done</T></Pressable>
      </View>
     </>:<>
      <T serif style={{color:'#fff',fontSize:26,lineHeight:36,textShadowColor:'rgba(0,0,0,.45)',textShadowRadius:8}}>{story.pages[page]}</T>
@@ -852,7 +882,7 @@ function Duas(){
     <T style={{fontFamily:ARABIC_FONT,color:'#fff',fontSize:30,lineHeight:54,textAlign:'right',writingDirection:'rtl',marginTop:12}}>{moment.ar}</T>
     <T serif style={{color:'#F2C98A',fontStyle:'italic',fontSize:15,lineHeight:22,marginTop:6}}>{moment.tr}</T>
     <T style={{color:'#fff',fontSize:17,lineHeight:25,marginTop:6}}>{moment.en}</T>
-    <Pressable accessibilityRole="button" accessibilityLabel="Listen" onPress={()=>{Speech.stop();Speech.speak(moment.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:16,minHeight:44,paddingHorizontal:16,borderRadius:99,backgroundColor:'#fff'}}><Ic n="play" s={16} c="#5B3F1D"/><T style={{fontWeight:'700',fontSize:14,color:'#5B3F1D'}}>Listen</T></Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel="Listen" onPress={()=>{Speech.stop();Speech.speak(moment.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:16,minHeight:44,paddingHorizontal:16,borderRadius:99,backgroundColor:'#fff'}}><Ic n="play" s={16} c="#5B3F1D"/><T keep style={{fontWeight:'700',fontSize:14,color:'#5B3F1D'}}>Listen</T></Pressable>
    </View>
   </View>
   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:24,paddingBottom:2}}>
