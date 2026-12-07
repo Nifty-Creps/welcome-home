@@ -13,7 +13,7 @@ import {Amiri_400Regular,Amiri_700Bold} from '@expo-google-fonts/amiri';
 import {Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold} from '@expo-google-fonts/inter';
 import Svg,{Circle,G as SG,Path,Text as SText,Defs,LinearGradient as SLinear,RadialGradient as SRadial,Stop,Rect} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
-import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA,SALAWAT,WUDHU_ARTICLE,SALAH_ARTICLE} from './lib/core';
+import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA,SALAWAT,WUDHU_ARTICLE,SALAH_ARTICLE,SALAH_VIDEO} from './lib/core';
 import {COURSE} from './lib/learning';
 import {STORIES,DUAS,ayahOfDay,duaForNow} from './lib/content';
 import {VIDEO_SHELVES,courseLessons,courseSections,ytThumb,ytWatch,ytEmbed,ytList} from './lib/videos';
@@ -1720,7 +1720,7 @@ function RakDots({c,n,r,size=8}){
 function SalahArticle({pn,finish,close}){
  const{P,s,now,up}=useContext(Ctx),ins=useSafeAreaInsets(),{height:winH,width:winW}=useWindowDimensions();
  const first=RK[pn]?pn:(()=>{const st=pst(s.loc,new Date(now));return(st.cur||st.next).n})();
- const[name,setName]=useState(first),[cur,setCur]=useState(null),[allFatiha,setAllFatiha]=useState(false);
+ const[watch,setWatch]=useState(false),[name,setName]=useState(first),[cur,setCur]=useState(null),[allFatiha,setAllFatiha]=useState(false);
  const c=P.isDark?WUDHU_COLORS.dark:WUDHU_COLORS.light,g=G.salah,st=g.steps,S=SALAH_ARTICLE,meta=S.prayers[name],n=RK[name];
  const sv=useRef(null),tops=useRef({}),seen=useRef(0),sy=useSharedValue(0),total=useSharedValue(1);
  const barH=ins.top+56,pad=24,colW=Math.min(winW,600),fw=colW-pad*2,heroH=Math.round(Math.min(fw*1.1,winH*.56));
@@ -1734,7 +1734,7 @@ function SalahArticle({pn,finish,close}){
  const progStyle=useAnimatedStyle(()=>({width:`${Math.min(100,Math.max(0,sy.value/total.value*100))}%`}));
  const heroStyle=useAnimatedStyle(()=>({transform:[{translateY:interpolate(sy.value,[0,heroH],[0,heroH*.18],Extrapolation.CLAMP)},{scale:interpolate(sy.value,[-200,0,heroH],[1.25,1.08,1.08],Extrapolation.CLAMP)}]}));
  const speak=t=>{haptic.tap();Speech.speak(t,{language:'ar-SA',rate:.7})};
- const switchTo=p=>{if(p===name)return;haptic.select();setName(p);setAllFatiha(false);tops.current={};setCur(null);sv.current&&sv.current.scrollTo({y:0,animated:false})};
+ const switchTo=p=>{if(p===name)return;haptic.select();setName(p);setAllFatiha(false);setWatch(false);tops.current={};setCur(null);sv.current&&sv.current.scrollTo({y:0,animated:false})};
  const Say=p=><SalahSay c={c} speak={speak} {...p}/>;
  // Recitation: tap a verse to hear it, or play the whole surah; the verse being recited is highlighted.
  const player=useAudioPlayer(null),pstat=useAudioPlayerStatus(player),[verse,setVerse]=useState(null),chain=useRef(false);
@@ -1793,6 +1793,7 @@ function SalahArticle({pn,finish,close}){
    </View>)}
   </View>};
  const fat=allFatiha?FATIHA:FATIHA.slice(0,3);
+ const V=SALAH_VIDEO,vStart=V.start[name]||0,mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
  const later=Array.from({length:n-1},(_,k)=>k+2);
  const afterRak=r=>r===n?'Stay sitting for the final sitting below.':r===2&&n>2?'Stay sitting for a short tashahhud, then stand for unit 3.':`Stand up for unit ${r+1}.`;
  const words=['Two','Three','Four'][n-2];
@@ -1817,6 +1818,28 @@ function SalahArticle({pn,finish,close}){
       <View style={{flexDirection:'row',gap:4}}>{Array.from({length:RK[p]},(_,k)=><View key={k} style={{width:5,height:5,borderRadius:3,backgroundColor:on?c.accent:c.line}}/>)}</View>
       <View style={{position:'absolute',bottom:-1,height:2,width:on?28:0,borderRadius:1,backgroundColor:c.accent}}/>
      </Pressable>})}
+    </View>
+    {/* Prefer to watch: the full walkthrough, cued to the chosen prayer */}
+    <View style={{marginTop:48}}>
+     <View style={{marginHorizontal:pad,flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between',marginBottom:16}}>
+      <View><Kicker>PREFER TO WATCH?</Kicker><T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:8}}>Pray along on video</T></View>
+     </View>
+     <View style={{marginLeft:pad,width:fw-10,aspectRatio:16/9,marginBottom:10}}>
+      <View style={{position:'absolute',top:10,bottom:-10,left:10,right:-10,borderRadius:20,backgroundColor:c.block}}/>
+      <View style={{flex:1,borderRadius:20,overflow:'hidden',backgroundColor:'#000'}}>
+       {watch&&Platform.OS==='web'?React.createElement('iframe',{key:name,src:`${ytEmbed(V.id)}&start=${vStart}&autoplay=1`,title:`${V.title}: ${name}`,allow:'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen',allowFullScreen:true,style:{border:0,width:'100%',height:'100%',display:'block'}})
+       :<Pressable accessibilityRole="button" accessibilityLabel={`Play the ${name} walkthrough video`} onPress={()=>{haptic.tap();Speech.stop();if(Platform.OS==='web')setWatch(true);else Linking.openURL(`${ytWatch(V.id)}&t=${vStart}s`).catch(()=>{})}} style={{flex:1}}>
+        <Image source={{uri:ytThumb(V.id)}} accessible={false} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/>
+        <View style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(20,14,10,.28)',alignItems:'center',justifyContent:'center'}}>
+         <View style={{width:64,height:64,borderRadius:32,backgroundColor:'rgba(255,255,255,.92)',alignItems:'center',justifyContent:'center'}}><Ic n="play" s={26} c="#2A211C"/></View>
+        </View>
+       </Pressable>}
+      </View>
+     </View>
+     <View style={{marginHorizontal:pad,marginTop:16,flexDirection:'row',alignItems:'center',gap:10}}>
+      <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'600',color:c.ink}}>{V.title}</T><T style={{fontSize:13,color:c.mut,marginTop:2}}>{V.by} · starts at {name}, {mmss(vStart)}</T></View>
+      <Ic n="logo-youtube" s={18} c={c.mut}/>
+     </View>
     </View>
     {/* Map of the prayer */}
     <View style={{marginHorizontal:pad,marginTop:56}}>
