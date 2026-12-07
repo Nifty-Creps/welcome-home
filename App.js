@@ -1348,61 +1348,75 @@ function Quran(){
 
 /* ---------- Duas: by feeling, and the everyday essentials ----------
    Written for reverts: transliteration first, a plain "simply put" meaning, then the Arabic. */
-function DuaItem({d,color,index}){
- const{P,s,up}=useContext(Ctx),[n,setN]=useState(0),saved=(s.savedDuas||[]).includes(d.id),[showAr,setShowAr]=useState(true);
- const done=d.count?n>=d.count:false;
- return<View style={{marginTop:14,borderRadius:22,backgroundColor:P.card,...FG(P),padding:18}}>
-  <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-   {index!=null&&<View style={{width:24,height:24,borderRadius:12,backgroundColor:tint(color,.16),alignItems:'center',justifyContent:'center'}}><T style={{fontSize:12,fontWeight:'700',color:P.isDark?P.ink:color}}>{index+1}</T></View>}
-   <T style={{flex:1,fontSize:14,fontWeight:'700',color:P.isDark?P.ink:color}}>{rich(d.title)}</T>
-   {d.count?<T style={{fontSize:12,fontWeight:'600',color:P.mut}}>{d.count===1?'Once':`${d.count} times`}</T>:null}
+/* One dua, laid out like a page: transliteration first, the meaning, then the Arabic. Quiet controls. */
+/* One dua, laid out like a page in a book: number, title, transliteration first, "simply put", Arabic, then a quiet source line. */
+const GRADE=src=>/^Quran/.test(src)?'Quran':'Ṣaḥīḥ';
+function DuaPage({d,accent,num}){
+ const{P,s,up}=useContext(Ctx),reduced=useReducedMotion(),[n,setN]=useState(0),saved=(s.savedDuas||[]).includes(d.id),done=d.count>1&&n>=d.count,long=d.ar.length>200,url=SRC_URL(d.src);
+ const tool={width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'};
+ return<A.View key={d.id} style={enter(reduced,260,10)}>
+  <View style={{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'}}>
+   {num?<T serif style={{fontSize:46,lineHeight:50,color:accent,opacity:.9}}>{num}</T>:<View/>}
+   {d.count>1&&<M style={{fontSize:11,fontWeight:'700',letterSpacing:1.3,marginBottom:8}}>SAY {d.count===100?'100':d.count} TIMES</M>}
   </View>
-  <T serif style={{fontSize:19,lineHeight:28,marginTop:10,fontStyle:'italic'}}>{d.tr}</T>
-  <M style={{fontSize:12,fontWeight:'700',letterSpacing:.6,marginTop:12}}>SIMPLY PUT</M>
-  <T style={{fontSize:16,lineHeight:24,marginTop:3}}>{rich(d.en)}</T>
-  {showAr&&<View style={{marginTop:14,borderRadius:16,backgroundColor:P.soft,paddingHorizontal:14,paddingVertical:10}}><T style={{fontFamily:ARABIC_FONT,fontSize:d.ar.length>200?21:25,lineHeight:d.ar.length>200?40:46,textAlign:'right',writingDirection:'rtl'}}>{d.ar}</T></View>}
-  {d.note&&<M style={{fontSize:13,lineHeight:19,marginTop:12}}>{rich(d.note)}</M>}
-  <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8,marginTop:14}}>
-   <Pressable accessibilityRole="button" accessibilityLabel={`Listen to ${d.title}`} onPress={()=>{haptic.tap();Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:40,paddingHorizontal:14,borderRadius:99,backgroundColor:P.soft}}><Ic n="volume-high-outline" s={16} c={P.ink}/><T style={{fontSize:14,fontWeight:'600'}}>Listen</T></Pressable>
-   {d.count>1&&<Pressable accessibilityRole="button" accessibilityLabel={`Count, ${n} of ${d.count}`} onPress={()=>{if(done){setN(0);return}haptic.select();const m=n+1;setN(m);if(m>=d.count)haptic.ok()}} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:40,paddingHorizontal:14,borderRadius:99,backgroundColor:done?OK_GREEN:P.soft}}><Ic n={done?'checkmark':'finger-print-outline'} s={16} c={done?'#fff':P.ink}/><T style={{fontSize:14,fontWeight:'600',color:done?'#fff':P.ink}}>{done?'Done':`Tap to count · ${n}/${d.count}`}</T></Pressable>}
-   <Pressable accessibilityRole="button" accessibilityLabel={saved?`Remove ${d.title} from saved`:`Save ${d.title}`} onPress={()=>{haptic.select();up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})}} style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:saved?tint('#B5482F',.14):P.soft}}><Ic n={saved?'heart':'heart-outline'} s={17} c={saved?'#C2553A':P.ink}/></Pressable>
-   <Pressable accessibilityRole="button" accessibilityLabel={showAr?'Hide Arabic':'Show Arabic'} onPress={()=>setShowAr(v=>!v)} style={{minHeight:40,justifyContent:'center',paddingHorizontal:6}}><T style={{fontSize:13,fontWeight:'600',color:P.mut}}>{showAr?'Hide Arabic':'Show Arabic'}</T></Pressable>
+  <T serif style={{fontSize:24,lineHeight:31,fontWeight:'600',marginTop:num?6:0}}>{rich(d.title)}</T>
+  <T serif style={{fontSize:long?18:20,lineHeight:long?28:31,fontStyle:'italic',marginTop:16}}>{d.tr}</T>
+  <M style={{fontSize:11,fontWeight:'700',letterSpacing:1.3,marginTop:22}}>SIMPLY PUT</M>
+  <T style={{fontSize:16,lineHeight:25,color:P.mut,marginTop:6}}>{rich(d.en)}</T>
+  <View style={{marginTop:24,paddingTop:22,borderTopWidth:1,borderColor:P.line}}>
+   <T style={{fontFamily:ARABIC_FONT,fontSize:long?22:27,lineHeight:long?42:50,textAlign:'right',writingDirection:'rtl'}}>{d.ar}</T>
   </View>
-  <SourceChip src={d.src} color={color}/>
- </View>
+  {d.note&&<T serif style={{fontSize:15,lineHeight:23,color:P.mut,marginTop:20,paddingLeft:14,borderLeftWidth:2,borderColor:tint(accent,.45)}}>{rich(d.note)}</T>}
+  <View style={{flexDirection:'row',alignItems:'center',marginTop:22,gap:6}}>
+   <Pressable accessibilityRole="link" accessibilityLabel={`Source: ${d.src}, ${GRADE(d.src)}`} disabled={!url} onPress={()=>url&&Linking.openURL(url)} hitSlop={8} style={{flex:1,flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
+    {GRADE(d.src)!=='Quran'&&<View style={{paddingHorizontal:8,paddingVertical:3,borderRadius:99,backgroundColor:tint(accent,.12)}}><T keep style={{fontSize:11,fontWeight:'700',letterSpacing:.4,color:accent}}>{GRADE(d.src)}</T></View>}
+    <M style={{fontSize:12.5,fontWeight:'600'}}>{d.src}</M>{url&&<Ic n="open-outline" s={12} c={P.mut}/>}
+   </Pressable>
+   {d.count>1&&<Pressable accessibilityRole="button" accessibilityLabel={done?'Done. Tap to start again':`Count ${n} of ${d.count}. Tap to count`} onPress={()=>{if(done){setN(0);return}haptic.select();const m=n+1;setN(m);if(m>=d.count)haptic.ok()}} style={({pressed})=>({height:36,minWidth:64,paddingHorizontal:12,borderRadius:18,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,borderWidth:1,borderColor:done?OK_GREEN:P.line,backgroundColor:done?tint(OK_GREEN,.12):'transparent',transform:[{scale:pressed?.95:1}]})}>
+    {done?<Ic n="checkmark" s={15} c={OK_GREEN}/>:<T keep style={{fontSize:13,fontWeight:'700'}}>{n}<T keep style={{fontSize:13,color:P.mut}}> / {d.count}</T></T>}
+   </Pressable>}
+   <Pressable accessibilityRole="button" accessibilityLabel="Listen" onPress={()=>{haptic.tap();Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={tool}><Ic n="volume-high-outline" s={19} c={P.mut}/></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={saved?'Remove from saved':'Save this dua'} onPress={()=>{haptic.select();up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})}} style={tool}><Ic n={saved?'heart':'heart-outline'} s={19} c={saved?'#C2553A':P.mut}/></Pressable>
+  </View>
+ </A.View>
 }
 
+/* An opened list: one calm editorial scroll, like the wudhu article. */
 function DuaSheet({open,close}){
  const{P}=useContext(Ctx),ins=useSafeAreaInsets();
  useEffect(()=>()=>{Speech.stop()},[]);
  if(!open)return null;
  const{kind,item}=open,feeling=kind==='feeling',list=(kind==='saved'?item.ids:item.duas).map(duaById).filter(Boolean);
- const color=feeling?item.bg:item.tone||P.clay,accent=feeling?mixHex(item.bg,'#000000',.35):mixHex(item.tone||'#B4532F','#000000',.3);
- return<Modal visible animationType="slide" onRequestClose={()=>{Speech.stop();close()}}>
+ const accent=P.isDark?(feeling?mixHex(item.bg,'#FFFFFF',.3):P.clay):(feeling?mixHex(item.bg,'#000000',.45):P.clay);
+ const shut=()=>{Speech.stop();close()};
+ const kicker=feeling?'I AM FEELING':kind==='routine'?'DAILY ADHKAR':'SAVED';
+ const heading=feeling?item.label:kind==='saved'?'Your duas':item.title;
+ return<Modal visible animationType="slide" onRequestClose={shut}>
   <View style={{flex:1,backgroundColor:P.bg}}>
    <Glow/>
    <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
-   <ScrollView contentContainerStyle={{paddingTop:ins.top+10,paddingHorizontal:18,paddingBottom:ins.bottom+40,width:'100%',maxWidth:600,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={()=>{Speech.stop();close()}} hitSlop={8} style={{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card}}><Ic n="close" s={20}/></Pressable>
-    {feeling&&<View style={{marginTop:14,borderRadius:24,backgroundColor:item.bg,padding:22,overflow:'hidden'}}>
-     <View pointerEvents="none" style={{position:'absolute',right:-30,top:-30,width:150,height:150,borderRadius:75,backgroundColor:'rgba(255,255,255,.22)'}}/>
-     <View pointerEvents="none" style={{position:'absolute',right:34,top:30}}><Ionicons name={item.icon} size={34} color={item.ink} style={{opacity:.55}}/></View>
-     <T keep style={{fontSize:14,fontWeight:'600',color:item.ink,opacity:.75}}>I’m feeling</T>
-     <T keep style={{fontSize:30,lineHeight:36,fontWeight:'700',color:item.ink,marginTop:2}}>{item.label.toLowerCase()}</T>
-     <T keep serif style={{fontSize:16,lineHeight:24,color:item.ink,marginTop:12,paddingRight:10}}>{item.word}</T>
+   <View style={{paddingTop:ins.top+8,paddingHorizontal:18,width:'100%',maxWidth:640,alignSelf:'center'}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={shut} hitSlop={8} style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:P.card,...FG(P)}}><Ic n="close" s={19}/></Pressable>
+   </View>
+   <ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:26,paddingTop:18,paddingBottom:ins.bottom+48,width:'100%',maxWidth:640,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
+    <M style={{fontSize:11,fontWeight:'700',letterSpacing:1.5,color:accent}}>{kicker}</M>
+    <T serif style={{fontSize:38,lineHeight:44,fontWeight:'600',marginTop:6}}>{heading}</T>
+    <M style={{fontSize:14,marginTop:8}}>{list.length} {list.length===1?'dua':'duas'}{kind==='routine'?` · ${item.sub}`:''} · from the Quran and ṣaḥīḥ hadith</M>
+    {feeling&&<T serif style={{fontSize:18,lineHeight:28,fontStyle:'italic',marginTop:24}}>{item.word}</T>}
+    {feeling&&item.support&&<View style={{marginTop:22,borderRadius:18,backgroundColor:P.card,...FG(P),padding:16}}>
+     <T style={{fontSize:15,fontWeight:'700'}}>You don’t have to carry this alone</T>
+     <T style={{fontSize:14,lineHeight:21,marginTop:6}}>If you’re thinking about ending your life or hurting yourself, please talk to someone now. In the UK, Samaritans are free, any time, on 116 123. In an emergency, call 999.</T>
+     <Pressable accessibilityRole="button" accessibilityLabel="Call Samaritans on 116 123" onPress={()=>Linking.openURL('tel:116123').catch(()=>{})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:42,paddingHorizontal:16,borderRadius:99,backgroundColor:'#C2553A'}}><Ic n="call" s={15} c="#fff"/><T keep style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Call 116 123</T></Pressable>
+     <M style={{fontSize:12,lineHeight:18,marginTop:10}}>Speaking to your GP, a counsellor or a trusted imam is a strength, not a lack of faith.</M>
     </View>}
-    {feeling&&item.support&&<View style={{marginTop:14,borderRadius:20,backgroundColor:P.card,...FG(P),padding:18,borderLeftWidth:4,borderLeftColor:'#C2553A'}}>
-     <T style={{fontSize:16,fontWeight:'700'}}>You don’t have to carry this alone</T>
-     <T style={{fontSize:15,lineHeight:22,marginTop:6}}>If you’re thinking about ending your life or hurting yourself, please talk to someone now. In the UK you can call Samaritans free, any time, on 116 123. In an emergency, call 999.</T>
-     <Pressable accessibilityRole="button" accessibilityLabel="Call Samaritans on 116 123" onPress={()=>Linking.openURL('tel:116123').catch(()=>{})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:44,paddingHorizontal:16,borderRadius:99,backgroundColor:'#C2553A'}}><Ic n="call" s={16} c="#fff"/><T keep style={{fontSize:15,fontWeight:'700',color:'#fff'}}>Call 116 123</T></Pressable>
-     <M style={{fontSize:13,lineHeight:19,marginTop:10}}>Speaking to your GP, a counsellor or a trusted imam is a strength, not a lack of faith.</M>
-    </View>}
-    {feeling?null:<View style={{marginTop:14}}>
-     <T style={{fontSize:30,lineHeight:36,fontWeight:'700'}}>{item.title}</T>
-     <M style={{fontSize:15,marginTop:2}}>{item.sub}{kind==='saved'?'':` · ${list.length} duas`}</M>
-    </View>}
-    {list.map((d,i)=><DuaItem key={d.id+i} d={d} color={accent} index={kind==='routine'?i:null}/>)}
-    <M style={{fontSize:13,lineHeight:19,textAlign:'center',marginTop:22,paddingHorizontal:12}}>You can always talk to Allah in your own words, in any language. These are words the Prophet ﷺ and the prophets before him used.</M>
+    <View style={{height:1,backgroundColor:P.line,marginTop:30,marginBottom:30}}/>
+    {list.map((d,k)=><View key={d.id+k}>
+     {k>0&&<View style={{height:1,backgroundColor:P.line,marginVertical:36}}/>}
+     <DuaPage d={d} accent={accent} num={list.length>1?String(k+1).padStart(2,'0'):null}/>
+    </View>)}
+    <View style={{alignItems:'center',marginTop:48}}><Star8 size={14} color={accent} opacity={.5}/></View>
+    <T serif style={{fontSize:16,lineHeight:24,fontStyle:'italic',textAlign:'center',color:P.mut,marginTop:16,paddingHorizontal:12}}>You can always talk to Allah in your own words, in any language.</T>
+    <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={shut} style={({pressed})=>({alignSelf:'center',marginTop:22,height:50,paddingHorizontal:34,borderRadius:25,alignItems:'center',justifyContent:'center',backgroundColor:P.isDark?'#FBF7F2':'#18231F',transform:[{scale:pressed?.98:1}]})}><T keep style={{fontSize:16,fontWeight:'700',color:P.isDark?'#18231F':'#fff'}}>Done</T></Pressable>
    </ScrollView>
   </View>
  </Modal>
