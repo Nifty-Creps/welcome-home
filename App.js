@@ -4,6 +4,7 @@ import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
+import {useAudioPlayer,useAudioPlayerStatus,setAudioModeAsync} from 'expo-audio';
 import * as Notifications from 'expo-notifications';
 import A,{FadeIn,useReducedMotion,ReducedMotionConfig,ReduceMotion,useSharedValue,useAnimatedStyle,useAnimatedScrollHandler,interpolate,Extrapolation} from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -12,7 +13,7 @@ import {Amiri_400Regular,Amiri_700Bold} from '@expo-google-fonts/amiri';
 import {Inter_400Regular,Inter_500Medium,Inter_600SemiBold,Inter_700Bold,Inter_800ExtraBold} from '@expo-google-fonts/inter';
 import Svg,{Circle,G as SG,Path,Text as SText,Defs,LinearGradient as SLinear,RadialGradient as SRadial,Stop,Rect} from 'react-native-svg';
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
-import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA,WUDHU_ARTICLE} from './lib/core';
+import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA,SALAWAT,WUDHU_ARTICLE,SALAH_ARTICLE,SALAH_VIDEO} from './lib/core';
 import {COURSE} from './lib/learning';
 import {STORIES,DUAS,ayahOfDay,duaForNow} from './lib/content';
 import {VIDEO_SHELVES,courseLessons,courseSections,ytThumb,ytWatch,ytEmbed,ytList} from './lib/videos';
@@ -366,7 +367,7 @@ function Prayer(){
     <View style={{paddingHorizontal:18,paddingTop:16,paddingBottom:6}}><Label>Before you pray</Label></View>
     {[
      {step:'1',title:'Wudu',sub:'Purify before you pray · about 3 min',onPress:()=>openGuide('wudhu'),icon:'water-outline'},
-     {step:'2',title:`${sh.n} prayer`,sub:`${RK[sh.n]} rak‘ahs · about ${RK[sh.n]+2} min`,onPress:()=>openGuide('salah',sh.n),icon:'arrow-forward'}
+     {step:'2',title:`${sh.n} prayer`,sub:`${RK[sh.n]} units · about ${RK[sh.n]+2} min`,onPress:()=>openGuide('salah',sh.n),icon:'arrow-forward'}
     ].map((item,i)=><Pressable key={item.step} accessibilityRole="button" onPress={item.onPress} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:18,paddingVertical:14,borderTopWidth:i?1:0,borderColor:P.line}}>
      <View style={{width:26,height:26,borderRadius:13,backgroundColor:i?P.clay:P.soft,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:12,color:i?'#fff':P.clay}}>{item.step}</T></View>
      <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'500'}}>{item.title}</T><M>{item.sub}</M></View>
@@ -375,7 +376,7 @@ function Prayer(){
    </Card>
    <Label style={{marginTop:28,marginBottom:10}}>Today’s prayers</Label>
    <Card style={{padding:6,borderRadius:24,marginTop:0}}>{ORDER.map(n=>{const on=cur?cur.n===n:st.next.n===n;return<View key={n} style={{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:12,paddingVertical:11,borderRadius:20,backgroundColor:on?P.card:'transparent',borderWidth:on?1:0,borderColor:P.line}}>
-    <Ic n={n==='Isha'?'moon-outline':'sunny-outline'} s={16} c={on?P.clay:P.mut}/><T style={{flex:1,fontSize:14,color:on?P.ink:P.mut,fontWeight:on?'500':'400'}}>{n}</T><M numberOfLines={1} style={{width:76,textAlign:'right'}}>{RK[n]} rak‘ahs</M><T style={{width:58,textAlign:'right',fontVariant:['tabular-nums'],fontSize:15,color:on?P.clay:P.mut,fontWeight:on?'500':'400'}}>{fmt(TM[n])}</T><View style={{width:8,alignItems:'center'}}>{s.prayed[dk+n]?<Ic n="checkmark" s={13} c={P.clay}/>:on?<View style={{width:5,height:5,borderRadius:3,backgroundColor:P.clay}}/>:null}</View>
+    <Ic n={n==='Isha'?'moon-outline':'sunny-outline'} s={16} c={on?P.clay:P.mut}/><T style={{flex:1,fontSize:14,color:on?P.ink:P.mut,fontWeight:on?'500':'400'}}>{n}</T><M numberOfLines={1} style={{width:76,textAlign:'right'}}>{RK[n]} units</M><T style={{width:58,textAlign:'right',fontVariant:['tabular-nums'],fontSize:15,color:on?P.clay:P.mut,fontWeight:on?'500':'400'}}>{fmt(TM[n])}</T><View style={{width:8,alignItems:'center'}}>{s.prayed[dk+n]?<Ic n="checkmark" s={13} c={P.clay}/>:on?<View style={{width:5,height:5,borderRadius:3,backgroundColor:P.clay}}/>:null}</View>
    </View>})}</Card>
    <Card style={{flexDirection:'row',alignItems:'center',paddingVertical:14,marginTop:23}}><View style={{flex:1}}><T style={{fontSize:14}}>Adhan reminders</T><M>A soft chime at each prayer</M></View><Switch value={s.rem} onValueChange={v=>up({rem:v})} trackColor={{true:P.clay,false:P.line}}/></Card>
   </View>}</View>}
@@ -1687,6 +1688,261 @@ function WudhuArticle({start,finish,close}){
  </View></Modal>
 }
 
+/* ---------- Salah: one continuous article, shaped by the chosen prayer ----------
+   Written for someone praying for the first time, phone in front of them.
+   Unit 1 is taught in full, one photo per position. Every later unit is a follow-along
+   timeline of the same moves with the words to say, framed by "Unit 2 of 3" and a clear
+   "what next" marker, so it is always obvious where you are. Transliteration leads; the
+   Arabic sits under it and the meaning folds away on long passages. */
+// A phrase to say. Transliteration first and largest, then Arabic, then meaning. Tap to listen.
+function SalahSay({c,speak,ar,tr,en,x,style}){
+ const long=(en||'').length>110,[open,setOpen]=useState(!long);
+ return<View style={[{marginTop:18,borderRadius:20,backgroundColor:c.tint,overflow:'hidden'},style]}>
+  <Pressable accessibilityRole="button" accessibilityLabel={`Hear ${tr}`} onPress={()=>speak(ar)} style={{paddingTop:16,paddingHorizontal:18,paddingBottom:long?12:18}}>
+   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
+    <T style={{fontSize:10,fontWeight:'700',letterSpacing:1.6,color:c.mut}}>{x==='3×'?'SAY THIS THREE TIMES':'SAY'}</T>
+    <View style={{flexDirection:'row',alignItems:'center',gap:5}}><Ic n="volume-medium-outline" s={16} c={c.accent}/><T style={{fontSize:12,fontWeight:'600',color:c.accent}}>Listen</T></View>
+   </View>
+   <T style={{fontSize:tr.length>90?17:20,lineHeight:tr.length>90?27:30,fontWeight:'500',color:c.ink}}>{tr}</T>
+   <T style={{fontFamily:ARABIC_FONT,fontSize:ar.length>60?19:22,lineHeight:ar.length>60?36:40,color:c.accent,textAlign:'right',writingDirection:'rtl',marginTop:10}}>{ar}</T>
+   {open&&<T style={{fontSize:14,lineHeight:21,color:c.mut,marginTop:8}}>{en}</T>}
+  </Pressable>
+  {long&&<Pressable accessibilityRole="button" onPress={()=>{haptic.select();setOpen(v=>!v)}} style={{paddingVertical:13,borderTopWidth:1,borderColor:c.line,flexDirection:'row',justifyContent:'center',alignItems:'center',gap:6}}>
+   <T style={{fontSize:13,fontWeight:'600',color:c.accent}}>{open?'Hide meaning':'Show meaning'}</T><Ic n={open?'chevron-up':'chevron-down'} s={14} c={c.accent}/></Pressable>}
+ </View>
+}
+// Al-Fātiḥah recited by Shaykh Maḥmūd Khalīl al-Ḥuṣarī, verse by verse (quran.com recitation 6, served from quranicaudio).
+const HUSARY=v=>`https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/001${String(v).padStart(3,'0')}.mp3`;
+// Dots for "Unit 2 of 3": done, current, still to come.
+function RakDots({c,n,r,size=8}){
+ return<View accessible accessibilityLabel={`Unit ${r} of ${n}`} style={{flexDirection:'row',gap:6,alignItems:'center'}}>{Array.from({length:n},(_,k)=><View key={k} style={{width:k+1===r?size*2.5:size,height:size,borderRadius:size/2,backgroundColor:k+1<=r?c.accent:c.line}}/>)}</View>
+}
+function SalahArticle({pn,finish,close}){
+ const{P,s,now,up}=useContext(Ctx),ins=useSafeAreaInsets(),{height:winH,width:winW}=useWindowDimensions();
+ const first=RK[pn]?pn:(()=>{const st=pst(s.loc,new Date(now));return(st.cur||st.next).n})();
+ const[watch,setWatch]=useState(false),[name,setName]=useState(first),[cur,setCur]=useState(null),[allFatiha,setAllFatiha]=useState(false);
+ const c=P.isDark?WUDHU_COLORS.dark:WUDHU_COLORS.light,g=G.salah,st=g.steps,S=SALAH_ARTICLE,meta=S.prayers[name],n=RK[name];
+ const sv=useRef(null),tops=useRef({}),seen=useRef(0),sy=useSharedValue(0),total=useSharedValue(1);
+ const barH=ins.top+56,pad=24,colW=Math.min(winW,600),fw=colW-pad*2,heroH=Math.round(Math.min(fw*1.1,winH*.56));
+ // Sections are keyed "r1".."r4" and "final"; the top bar follows whichever you are reading.
+ const onScroll=e=>{const{contentOffset:{y},contentSize:{height},layoutMeasurement:{height:vh}}=e.nativeEvent;sy.value=y;total.value=Math.max(1,height-vh);
+  let at=null;Object.entries(tops.current).sort((a,b)=>a[1]-b[1]).forEach(([k,t])=>{if(t<y+vh*.4)at=k});setCur(o=>o===at?o:at);
+  const f=Math.min(g.steps.length-1,Math.floor(y/Math.max(1,height-vh)*g.steps.length));
+  if(f>seen.current){seen.current=f;up(o=>({prog:{...o.prog,salah:Math.max(o.prog.salah||0,f)}}))}};
+ const mark=k=>e=>{tops.current[k]=e.nativeEvent.layout.y};
+ const barStyle=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[heroH-80,heroH],[0,1],Extrapolation.CLAMP)}));
+ const progStyle=useAnimatedStyle(()=>({width:`${Math.min(100,Math.max(0,sy.value/total.value*100))}%`}));
+ const heroStyle=useAnimatedStyle(()=>({transform:[{translateY:interpolate(sy.value,[0,heroH],[0,heroH*.18],Extrapolation.CLAMP)},{scale:interpolate(sy.value,[-200,0,heroH],[1.25,1.08,1.08],Extrapolation.CLAMP)}]}));
+ const speak=t=>{haptic.tap();Speech.speak(t,{language:'ar-SA',rate:.7})};
+ const switchTo=p=>{if(p===name)return;haptic.select();setName(p);setAllFatiha(false);setWatch(false);tops.current={};setCur(null);sv.current&&sv.current.scrollTo({y:0,animated:false})};
+ const Say=p=><SalahSay c={c} speak={speak} {...p}/>;
+ // Recitation: tap a verse to hear it, or play the whole surah; the verse being recited is highlighted.
+ const player=useAudioPlayer(null),pstat=useAudioPlayerStatus(player),[verse,setVerse]=useState(null),chain=useRef(false);
+ const playVerse=(i,all)=>{haptic.tap();Speech.stop();setAudioModeAsync({playsInSilentMode:true}).catch(()=>{});chain.current=all;setVerse(i);if(all||i>2)setAllFatiha(true);player.replace({uri:HUSARY(i+1)});player.play()};
+ const stopVerse=()=>{chain.current=false;player.pause();setVerse(null)};
+ useEffect(()=>{if(!pstat.didJustFinish||verse==null)return;if(chain.current&&verse<FATIHA.length-1)playVerse(verse+1,true);else setVerse(null)},[pstat.didJustFinish]);
+ const Kicker=({children,style})=><T style={[{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.accent},style]}>{children}</T>;
+ const Body=({children,style})=><T style={[{fontSize:17,lineHeight:27,color:c.mut,marginTop:8},style]}>{children}</T>;
+ const Photo=({src,label,w,h,side})=>{const o=10,left=side==='left';
+  return<View style={{width:w,height:h,alignSelf:left?'flex-end':'flex-start',marginLeft:left?0:pad,marginRight:left?pad+o:0,marginBottom:o+28}}>
+   <View style={{position:'absolute',top:o,bottom:-o,left:left?-o:o,right:left?o:-o,borderRadius:22,backgroundColor:c.block}}/>
+   <View style={{flex:1,borderRadius:22,overflow:'hidden',backgroundColor:c.tint}}><Image source={src} accessibilityLabel={label} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></View></View>};
+ const pw=Math.round(fw*.8),ph=Math.round(pw*1.05);
+ const Step=({i,img,title,side,children})=><View style={{marginTop:64}}>
+  <Photo src={SALAH_IMAGES[img]} label={title} w={pw} h={ph} side={side}/>
+  <View style={{paddingHorizontal:pad}}>
+   <View style={{flexDirection:'row',alignItems:'baseline',gap:12}}><T serif style={{fontSize:20,color:c.accent}}>{String(i).padStart(2,'0')}</T><T serif style={{flex:1,fontSize:28,lineHeight:34,color:c.ink}}>{title}</T></View>
+   {children}
+  </View>
+ </View>;
+ // Section opener: "UNIT 2 OF 3", progress dots, a title, one line.
+ const Opener=({k,r,title,sub})=><View onLayout={mark(k)} style={{marginTop:96,paddingHorizontal:pad,alignItems:'center'}}>
+  <View style={{width:40,height:1,backgroundColor:c.accent,marginBottom:22}}/>
+  <Kicker>{r?`UNIT ${r} OF ${n}`:'FINAL SITTING'}</Kicker>
+  {r&&<View style={{marginTop:12}}><RakDots c={c} n={n} r={r}/></View>}
+  <T serif style={{fontSize:34,lineHeight:40,color:c.ink,marginTop:16,textAlign:'center'}}>{title}</T>
+  {sub&&<T style={{fontSize:16,lineHeight:25,color:c.mut,marginTop:8,textAlign:'center',maxWidth:340}}>{sub}</T>}
+ </View>;
+ // What comes next, so nobody wonders whether to sit or stand.
+ const Next=({icon='arrow-down',children})=><View style={{marginHorizontal:pad,marginTop:40,paddingVertical:16,paddingHorizontal:18,borderRadius:18,backgroundColor:c.button,flexDirection:'row',alignItems:'center',gap:12}}>
+  <View style={{width:30,height:30,borderRadius:15,backgroundColor:c.buttonText,alignItems:'center',justifyContent:'center'}}><Ic n={icon} s={16} c={c.button}/></View>
+  <T style={{flex:1,fontSize:15,lineHeight:22,fontWeight:'600',color:c.buttonText}}>{children}</T>
+ </View>;
+ // The repeat unit, as a vertical timeline: thumbnail, move, the words to say.
+ const moves=r=>[
+  [2,'Stand',r<3?'Recite Al-Fātiḥah, then a short surah':'Recite Al-Fātiḥah only',r<3&&meta.aloud?'Aloud':r>=3&&meta.aloud?'Quietly':null],
+  [4,'Bow once',st[4].tr,null,'3×'],
+  [5,'Rise','Samiʿa-llāhu liman ḥamidah · Rabbanā wa laka-l-ḥamd'],
+  [6,'First prostration',st[6].tr,null,'3×'],
+  [7,'Sit between the two',st[7].tr],
+  [8,'Second prostration',st[8].tr,null,'3×']];
+ const Timeline=({r})=>{const list=moves(r),tw=56,th=68;
+  return<View style={{marginTop:32,paddingHorizontal:pad}}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:20,alignSelf:'center',paddingVertical:8,paddingHorizontal:14,borderRadius:99,backgroundColor:c.tint}}>
+    <Ic n="arrow-up" s={14} c={c.accent}/><T style={{fontSize:13,fontWeight:'600',color:c.ink}}>Stand up saying <T style={{fontStyle:'italic',color:c.accent}}>Allāhu akbar</T></T>
+   </View>
+   {list.map(([img,move,say,tag,times],k)=><View key={k} style={{flexDirection:'row',gap:16}}>
+    <View style={{alignItems:'center'}}>
+     <View style={{width:tw,height:th,borderRadius:14,overflow:'hidden',backgroundColor:c.tint}}><Image source={SALAH_IMAGES[img]} accessibilityLabel={move} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></View>
+     {k<list.length-1&&<View style={{width:2,flex:1,minHeight:18,backgroundColor:c.line,marginVertical:4}}/>}
+    </View>
+    <View style={{flex:1,paddingTop:6,paddingBottom:k<list.length-1?22:0}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><T style={{fontSize:16,fontWeight:'600',color:c.ink}}>{move}</T>{tag&&<View style={{paddingHorizontal:8,paddingVertical:2,borderRadius:99,borderWidth:1,borderColor:c.line}}><T style={{fontSize:11,fontWeight:'600',color:c.mut}}>{tag}</T></View>}</View>
+     <T style={{fontSize:15,lineHeight:23,fontStyle:img===2?'normal':'italic',color:img===2?c.mut:c.accent,marginTop:3}}>{img===2||img===5?say:`Say ${say}`}{times&&<T style={{fontStyle:'normal',fontWeight:'600',color:c.mut}}>{`  ×${times.replace('×','')}`}</T>}</T>
+    </View>
+   </View>)}
+  </View>};
+ const fat=allFatiha?FATIHA:FATIHA.slice(0,3);
+ const V=SALAH_VIDEO,vStart=V.start[name]||0,mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+ const later=Array.from({length:n-1},(_,k)=>k+2);
+ const afterRak=r=>r===n?'Stay sitting for the final sitting below.':r===2&&n>2?'Stay sitting for a short tashahhud, then stand for unit 3.':`Stand up for unit ${r+1}.`;
+ const words=['Two','Three','Four'][n-2];
+ return<Modal visible animationType="slide" onRequestClose={close}><View style={{flex:1,backgroundColor:c.bg}}>
+  <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
+  <ScrollView ref={sv} onScroll={onScroll} scrollEventThrottle={16} showsVerticalScrollIndicator={false} contentContainerStyle={{paddingBottom:ins.bottom+48}}>
+   <View style={{width:'100%',maxWidth:600,alignSelf:'center'}}>
+    {/* Hero */}
+    <View style={{marginTop:barH+4,marginLeft:pad,width:fw-10,height:heroH,marginBottom:10}}>
+     <View style={{position:'absolute',top:10,bottom:-10,left:10,right:-10,borderRadius:22,backgroundColor:c.block}}/>
+     <View style={{flex:1,borderRadius:22,overflow:'hidden',backgroundColor:c.tint}}><A.Image source={SALAH_IMAGES[1]} accessibilityLabel="Standing in prayer" resizeMode="cover" style={[{position:'absolute',top:0,left:0,width:'100%',height:'100%'},heroStyle]}/></View>
+    </View>
+    <View style={{paddingHorizontal:pad,paddingTop:32,alignItems:'center'}}>
+     <Kicker>THE PRAYER</Kicker>
+     <T serif style={{fontSize:50,lineHeight:56,color:c.ink,marginTop:8,letterSpacing:-.5}}>{name}</T>
+     <T serif style={{fontSize:19,lineHeight:28,fontStyle:'italic',color:c.mut,marginTop:10,textAlign:'center'}}>{meta.when}. {words} units.</T>
+    </View>
+    {/* Prayer switcher: names with one dot per unit, a hairline underline for the chosen prayer */}
+    <View accessibilityRole="tablist" style={{flexDirection:'row',marginHorizontal:pad,marginTop:36,borderBottomWidth:1,borderColor:c.line}}>
+     {ORDER.map(p=>{const on=p===name;return<Pressable key={p} accessibilityRole="tab" accessibilityState={{selected:on}} accessibilityLabel={`${p}, ${RK[p]} units`} onPress={()=>switchTo(p)} style={{flex:1,alignItems:'center',paddingTop:6,paddingBottom:14,gap:9}}>
+      <T style={{fontSize:14,fontWeight:on?'600':'400',color:on?c.ink:c.mut}}>{p}</T>
+      <View style={{flexDirection:'row',gap:4}}>{Array.from({length:RK[p]},(_,k)=><View key={k} style={{width:5,height:5,borderRadius:3,backgroundColor:on?c.accent:c.line}}/>)}</View>
+      <View style={{position:'absolute',bottom:-1,height:2,width:on?28:0,borderRadius:1,backgroundColor:c.accent}}/>
+     </Pressable>})}
+    </View>
+    {/* Prefer to watch: the full walkthrough, cued to the chosen prayer */}
+    <View style={{marginTop:48}}>
+     <View style={{marginHorizontal:pad,flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between',marginBottom:16}}>
+      <View><Kicker>PREFER TO WATCH?</Kicker><T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:8}}>Pray along on video</T></View>
+     </View>
+     <View style={{marginLeft:pad,width:fw-10,aspectRatio:16/9,marginBottom:10}}>
+      <View style={{position:'absolute',top:10,bottom:-10,left:10,right:-10,borderRadius:20,backgroundColor:c.block}}/>
+      <View style={{flex:1,borderRadius:20,overflow:'hidden',backgroundColor:'#000'}}>
+       {watch&&Platform.OS==='web'?React.createElement('iframe',{key:name,src:`${ytEmbed(V.id)}&start=${vStart}&autoplay=1`,title:`${V.title}: ${name}`,allow:'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen',allowFullScreen:true,style:{border:0,width:'100%',height:'100%',display:'block'}})
+       :<Pressable accessibilityRole="button" accessibilityLabel={`Play the ${name} walkthrough video`} onPress={()=>{haptic.tap();Speech.stop();if(Platform.OS==='web')setWatch(true);else Linking.openURL(`${ytWatch(V.id)}&t=${vStart}s`).catch(()=>{})}} style={{flex:1}}>
+        <Image source={{uri:ytThumb(V.id)}} accessible={false} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/>
+        <View style={{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(20,14,10,.28)',alignItems:'center',justifyContent:'center'}}>
+         <View style={{width:64,height:64,borderRadius:32,backgroundColor:'rgba(255,255,255,.92)',alignItems:'center',justifyContent:'center'}}><Ic n="play" s={26} c="#2A211C"/></View>
+        </View>
+       </Pressable>}
+      </View>
+     </View>
+     <View style={{marginHorizontal:pad,marginTop:16,flexDirection:'row',alignItems:'center',gap:10}}>
+      <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'600',color:c.ink}}>{V.title}</T><T style={{fontSize:13,color:c.mut,marginTop:2}}>{V.by} · starts at {name}, {mmss(vStart)}</T></View>
+      <Ic n="logo-youtube" s={18} c={c.mut}/>
+     </View>
+    </View>
+    {/* Map of the prayer */}
+    <View style={{marginHorizontal:pad,marginTop:56}}>
+     <Kicker>YOUR MAP</Kicker>
+     <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:8}}>How {name} flows</T>
+     <T style={{fontSize:15,lineHeight:24,color:c.mut,marginTop:10,marginBottom:8}}>The prayer is made of units, called rakʿahs. Every unit is the same cycle: stand and recite, bow once, rise, then two prostrations with a short sit between them.</T>
+     <View style={{marginTop:18}}>
+      {Array.from({length:n},(_,k)=>{const r=k+1;return<View key={r}>
+       <View style={{flexDirection:'row',alignItems:'center',gap:16,paddingVertical:14}}>
+        <View style={{width:34,height:34,borderRadius:17,backgroundColor:r<3?c.accent:c.block,alignItems:'center',justifyContent:'center'}}><T serif style={{fontSize:16,color:r<3?c.bg:c.ink}}>{r}</T></View>
+        <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600',color:c.ink}}>Unit {r}</T><T style={{fontSize:13,color:c.mut}}>{r<3?'Al-Fātiḥah and a short surah':'Al-Fātiḥah only'}{meta.aloud?(r<3?' · aloud':' · quietly'):''}</T></View>
+       </View>
+       {(r===2&&n>2)&&<View style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:6}}><View style={{width:34,alignItems:'center'}}><Ic n="pause" s={14} c={c.accent}/></View><T style={{fontSize:13,fontWeight:'600',color:c.accent}}>Short sitting, then stand</T></View>}
+      </View>})}
+      <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:6}}><View style={{width:34,alignItems:'center'}}><Ic n="flag" s={14} c={c.accent}/></View><T style={{fontSize:13,fontWeight:'600',color:c.accent}}>Final sitting and salām</T></View>
+     </View>
+    </View>
+    {/* Unit 1 in full */}
+    <Opener k="r1" r={1} title="Begin" sub="Face the qibla. Stand still for a moment and intend this prayer in your heart."/>
+    <Step i={1} img={0} title="Raise your hands" side="right"><Body>Lift your hands to your ears or shoulders to start the prayer.</Body><Say {...st[0]}/></Step>
+    <Step i={2} img={2} title="Stand and recite" side="left">
+     <Body>{S.opening}</Body>
+     <View style={{marginTop:24,borderRadius:24,borderWidth:1,borderColor:c.line,overflow:'hidden'}}>
+      {/* Header: title, reciter, play the whole surah */}
+      <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:20,paddingVertical:20,backgroundColor:c.tint}}>
+       <View style={{flex:1}}>
+        <T style={{fontSize:10,fontWeight:'700',letterSpacing:1.8,color:c.accent}}>THE OPENING</T>
+        <T serif style={{fontSize:26,lineHeight:32,color:c.ink,marginTop:4}}>Al-Fātiḥah</T>
+        <T style={{fontSize:12,lineHeight:17,color:c.mut,marginTop:4}}>Recited by Shaykh Maḥmūd Khalīl al-Ḥuṣarī</T>
+       </View>
+       <Pressable accessibilityRole="button" accessibilityLabel={verse!=null&&chain.current?'Stop recitation':'Play Al-Fātiḥah'} onPress={()=>verse!=null&&chain.current?stopVerse():playVerse(0,true)} style={{width:56,height:56,borderRadius:28,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
+        <Ic n={verse!=null&&chain.current?'pause':'play'} s={22} c={c.bg}/>
+       </Pressable>
+      </View>
+      {/* Verses */}
+      {fat.map((v,k)=>{const on=verse===k;return<Pressable key={k} accessibilityRole="button" accessibilityLabel={on?`Stop verse ${k+1}`:`Hear verse ${k+1}`} onPress={()=>on?stopVerse():playVerse(k,false)} style={{flexDirection:'row',gap:14,paddingHorizontal:20,paddingVertical:20,borderTopWidth:1,borderColor:c.line,backgroundColor:on?c.tint:'transparent'}}>
+       <View style={{width:30,height:30,borderRadius:15,borderWidth:1,borderColor:on?c.accent:c.line,backgroundColor:on?c.accent:'transparent',alignItems:'center',justifyContent:'center',marginTop:2}}>
+        {on?<Ic n="volume-medium" s={14} c={c.bg}/>:<T serif style={{fontSize:13,color:c.accent}}>{k+1}</T>}
+       </View>
+       <View style={{flex:1}}>
+        <T style={{fontSize:18,lineHeight:28,fontWeight:'500',color:c.ink}}>{v.tr}</T>
+        <T style={{fontFamily:ARABIC_FONT,fontSize:22,lineHeight:40,color:c.accent,textAlign:'right',writingDirection:'rtl',marginTop:8}}>{v.ar}</T>
+        <T style={{fontSize:14,lineHeight:21,color:c.mut,marginTop:6}}>{v.en}</T>
+       </View>
+      </Pressable>})}
+      <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setAllFatiha(v=>!v)}} style={{paddingVertical:16,alignItems:'center',borderTopWidth:1,borderColor:c.line,flexDirection:'row',justifyContent:'center',gap:6}}>
+       <T style={{fontSize:13,fontWeight:'600',color:c.accent}}>{allFatiha?'Show fewer verses':`Show all ${FATIHA.length} verses`}</T><Ic n={allFatiha?'chevron-up':'chevron-down'} s={14} c={c.accent}/>
+      </Pressable>
+     </View>
+     <Body style={{marginTop:16}}>Then say <T style={{fontStyle:'italic',color:c.accent}}>Āmīn</T>, and {S.surah.charAt(0).toLowerCase()+S.surah.slice(1)}</Body>
+    </Step>
+    <Step i={3} img={4} title="Bow" side="right"><Body>Say Allāhu akbar and bow once, hands on your knees, back level.</Body><Say {...st[4]} en="Glory be to my Lord, the Magnificent." x="3×"/></Step>
+    <Step i={4} img={5} title="Rise" side="left"><Body>Stand back up. Say the first phrase as you rise, and the second once you are upright.</Body>
+     <Say ar="سَمِعَ اللّٰهُ لِمَنْ حَمِدَهُ" tr="Samiʿa-llāhu liman ḥamidah" en="Allah hears the one who praises Him."/>
+     <Say ar="رَبَّنَا وَلَكَ الْحَمْدُ" tr="Rabbanā wa laka-l-ḥamd" en="Our Lord, all praise is Yours." style={{marginTop:10}}/></Step>
+    <Step i={5} img={6} title="First prostration" side="right"><Body>Say Allāhu akbar and go down: forehead, nose, palms, knees and toes on the ground.</Body><Say {...st[6]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
+    <Step i={6} img={7} title="Sit between the two" side="left"><Body>Say Allāhu akbar and sit up for a moment.</Body><Say {...st[7]}/></Step>
+    <Step i={7} img={8} title="Second prostration" side="right"><Body>Say Allāhu akbar and go down again, just like the first. Every unit has two prostrations.</Body><Say {...st[8]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
+    <Next icon="arrow-up">{`That is unit 1. Say Allāhu akbar and stand up for unit 2.`}</Next>
+    {/* Later units as follow-along timelines */}
+    {later.map(r=><React.Fragment key={r}>
+     <Opener k={`r${r}`} r={r} title={r<3?'Same as unit 1':'Fātiḥah only'} sub={r<3?'The same moves and words, without raising your hands or the opening praise. Follow along below.':'The same moves, but after Al-Fātiḥah go straight to bowing. No surah.'}/>
+     <Timeline r={r}/>
+     {r===2&&n>2&&<View style={{marginHorizontal:pad,marginTop:40}}>
+      <View style={{padding:20,borderRadius:22,borderWidth:1,borderColor:c.line}}>
+       <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ic n="pause" s={14} c={c.accent}/><Kicker>SHORT SITTING</Kicker></View>
+       <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:10}}>Sit and say the tashahhud</T>
+       <T style={{fontSize:15,lineHeight:23,color:c.mut,marginTop:6}}>Just the tashahhud here. Then say Allāhu akbar and stand up for unit 3.</T>
+       <Say {...st[10]}/>
+      </View>
+     </View>}
+     <Next icon={r===n?'arrow-down':r===2&&n>2?'pause':'arrow-up'}>{afterRak(r)}</Next>
+    </React.Fragment>)}
+    {/* Final sitting */}
+    <Opener k="final" title="Close the prayer" sub={`After the second prostration of unit ${n}, stay sitting.`}/>
+    <Step i={8} img={10} title="Tashahhud" side="right"><Body>Rest your hands on your thighs and say:</Body><Say {...st[10]}/></Step>
+    <Step i={9} img={11} title="Blessings on the Prophet" side="left"><Body>Then send blessings on the Prophet {rich('ﷺ')}.</Body><Say {...SALAWAT}/></Step>
+    <Step i={10} img={12} title="Your own dua" side="right"><Body>{S.dua}</Body></Step>
+    <Step i={11} img={13} title="Salām" side="left"><Body>Turn your head to the right and say it once. Then turn to the left and say it once more. The prayer is complete.</Body><Say {...st[13]}/></Step>
+    <T style={{fontSize:13,lineHeight:20,color:c.mut,marginTop:48,marginHorizontal:pad+12,textAlign:'center'}}>{S.teacher}</T>
+    <View style={{paddingHorizontal:pad,marginTop:56,alignItems:'center'}}>
+     <View style={{width:40,height:1,backgroundColor:c.accent,marginBottom:22}}/>
+     <T serif style={{fontSize:32,lineHeight:38,color:c.ink,textAlign:'center'}}>That is {name}.</T>
+     <T serif style={{fontSize:17,lineHeight:26,fontStyle:'italic',color:c.mut,marginTop:6,textAlign:'center'}}>May Allah accept it from you.</T>
+     <Pressable accessibilityRole="button" onPress={()=>{haptic.ok();finish()}} style={{alignSelf:'stretch',marginTop:28,height:56,borderRadius:99,backgroundColor:c.button,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:16,fontWeight:'600',color:c.buttonText}}>Done</T></Pressable>
+    </View>
+   </View>
+  </ScrollView>
+  {/* Top bar: prayer name, and where you are in it */}
+  <View pointerEvents="box-none" style={{position:'absolute',top:0,left:0,right:0,height:barH,paddingTop:ins.top,justifyContent:'center'}}>
+   <A.View pointerEvents="none" style={[StyleSheet.absoluteFillObject,{backgroundColor:c.bg,borderBottomWidth:1,borderColor:c.line},barStyle]}/>
+   <View pointerEvents="box-none" style={{flexDirection:'row',alignItems:'center',paddingHorizontal:16,width:'100%',maxWidth:600,alignSelf:'center'}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close prayer guide" onPress={close} style={{width:38,height:38,borderRadius:19,backgroundColor:P.isDark?'rgba(255,255,255,.08)':'rgba(255,255,255,.85)',borderWidth:1,borderColor:c.line,alignItems:'center',justifyContent:'center',...GLASS}}><Ic n="close" s={18} c={c.ink}/></Pressable>
+    <A.View pointerEvents="none" style={[{flex:1,alignItems:'center',marginRight:38,gap:5},barStyle]}>
+     <T style={{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.ink}}>{name.toUpperCase()}{cur&&cur[0]==='r'?`  ·  UNIT ${cur.slice(1)} OF ${n}`:cur==='final'?'  ·  FINAL SITTING':''}</T>
+     {cur&&cur[0]==='r'&&<RakDots c={c} n={n} r={+cur.slice(1)} size={5}/>}
+    </A.View>
+   </View>
+   <A.View pointerEvents="none" style={[{position:'absolute',left:0,bottom:0,height:2,backgroundColor:c.accent},progStyle]}/>
+  </View>
+ </View></Modal>
+}
+
 /* ---------- Guide (full-screen lesson) ---------- */
 function GuideView({guide,gs,jump,close}){
  const{P}=useContext(Ctx),i=useSafeAreaInsets();
@@ -1695,6 +1951,7 @@ function GuideView({guide,gs,jump,close}){
  if(!guide)return null;
  const g=G[guide.id],last=guide.i===g.steps.length-1;
  if(guide.id==='wudhu')return<WudhuArticle start={guide.i} finish={()=>gs(Infinity)} close={close}/>;
+ if(guide.id==='salah')return<SalahArticle pn={guide.pn} finish={()=>gs(Infinity)} close={close}/>;
  if(guide.id==='salah'){
   const st=g.steps[guide.i],verse=guide.i===2?FATIHA[verseIndex]:null;
   const recitation=verse||st;
