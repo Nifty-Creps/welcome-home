@@ -366,7 +366,7 @@ function Prayer(){
     <View style={{paddingHorizontal:18,paddingTop:16,paddingBottom:6}}><Label>Before you pray</Label></View>
     {[
      {step:'1',title:'Wudu',sub:'Purify before you pray · about 3 min',onPress:()=>openGuide('wudhu'),icon:'water-outline'},
-     {step:'2',title:`${sh.n} prayer`,sub:`${RK[sh.n]} rak‘ahs · about ${RK[sh.n]+2} min`,onPress:()=>openGuide('salah',sh.n),icon:'arrow-forward'}
+     {step:'2',title:`${sh.n} prayer`,sub:`${RK[sh.n]} units · about ${RK[sh.n]+2} min`,onPress:()=>openGuide('salah',sh.n),icon:'arrow-forward'}
     ].map((item,i)=><Pressable key={item.step} accessibilityRole="button" onPress={item.onPress} style={{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:18,paddingVertical:14,borderTopWidth:i?1:0,borderColor:P.line}}>
      <View style={{width:26,height:26,borderRadius:13,backgroundColor:i?P.clay:P.soft,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:12,color:i?'#fff':P.clay}}>{item.step}</T></View>
      <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'500'}}>{item.title}</T><M>{item.sub}</M></View>
@@ -375,7 +375,7 @@ function Prayer(){
    </Card>
    <Label style={{marginTop:28,marginBottom:10}}>Today’s prayers</Label>
    <Card style={{padding:6,borderRadius:24,marginTop:0}}>{ORDER.map(n=>{const on=cur?cur.n===n:st.next.n===n;return<View key={n} style={{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:12,paddingVertical:11,borderRadius:20,backgroundColor:on?P.card:'transparent',borderWidth:on?1:0,borderColor:P.line}}>
-    <Ic n={n==='Isha'?'moon-outline':'sunny-outline'} s={16} c={on?P.clay:P.mut}/><T style={{flex:1,fontSize:14,color:on?P.ink:P.mut,fontWeight:on?'500':'400'}}>{n}</T><M numberOfLines={1} style={{width:76,textAlign:'right'}}>{RK[n]} rak‘ahs</M><T style={{width:58,textAlign:'right',fontVariant:['tabular-nums'],fontSize:15,color:on?P.clay:P.mut,fontWeight:on?'500':'400'}}>{fmt(TM[n])}</T><View style={{width:8,alignItems:'center'}}>{s.prayed[dk+n]?<Ic n="checkmark" s={13} c={P.clay}/>:on?<View style={{width:5,height:5,borderRadius:3,backgroundColor:P.clay}}/>:null}</View>
+    <Ic n={n==='Isha'?'moon-outline':'sunny-outline'} s={16} c={on?P.clay:P.mut}/><T style={{flex:1,fontSize:14,color:on?P.ink:P.mut,fontWeight:on?'500':'400'}}>{n}</T><M numberOfLines={1} style={{width:76,textAlign:'right'}}>{RK[n]} units</M><T style={{width:58,textAlign:'right',fontVariant:['tabular-nums'],fontSize:15,color:on?P.clay:P.mut,fontWeight:on?'500':'400'}}>{fmt(TM[n])}</T><View style={{width:8,alignItems:'center'}}>{s.prayed[dk+n]?<Ic n="checkmark" s={13} c={P.clay}/>:on?<View style={{width:5,height:5,borderRadius:3,backgroundColor:P.clay}}/>:null}</View>
    </View>})}</Card>
    <Card style={{flexDirection:'row',alignItems:'center',paddingVertical:14,marginTop:23}}><View style={{flex:1}}><T style={{fontSize:14}}>Adhan reminders</T><M>A soft chime at each prayer</M></View><Switch value={s.rem} onValueChange={v=>up({rem:v})} trackColor={{true:P.clay,false:P.line}}/></Card>
   </View>}</View>}
@@ -1689,8 +1689,8 @@ function WudhuArticle({start,finish,close}){
 
 /* ---------- Salah: one continuous article, shaped by the chosen prayer ----------
    Written for someone praying for the first time, phone in front of them.
-   Rakʿah 1 is taught in full, one photo per position. Every later rakʿah is a follow-along
-   timeline of the same moves with the words to say, framed by "Rakʿah 2 of 3" and a clear
+   Unit 1 is taught in full, one photo per position. Every later unit is a follow-along
+   timeline of the same moves with the words to say, framed by "Unit 2 of 3" and a clear
    "what next" marker, so it is always obvious where you are. Transliteration leads; the
    Arabic sits under it and the meaning folds away on long passages. */
 // A phrase to say. Transliteration first and largest, then Arabic, then meaning. Tap to listen.
@@ -1710,9 +1710,9 @@ function SalahSay({c,speak,ar,tr,en,x,style}){
    <T style={{fontSize:13,fontWeight:'600',color:c.accent}}>{open?'Hide meaning':'Show meaning'}</T><Ic n={open?'chevron-up':'chevron-down'} s={14} c={c.accent}/></Pressable>}
  </View>
 }
-// Dots for "Rakʿah 2 of 3": done, current, still to come.
+// Dots for "Unit 2 of 3": done, current, still to come.
 function RakDots({c,n,r,size=8}){
- return<View accessible accessibilityLabel={`Rakʿah ${r} of ${n}`} style={{flexDirection:'row',gap:6,alignItems:'center'}}>{Array.from({length:n},(_,k)=><View key={k} style={{width:k+1===r?size*2.5:size,height:size,borderRadius:size/2,backgroundColor:k+1<=r?c.accent:c.line}}/>)}</View>
+ return<View accessible accessibilityLabel={`Unit ${r} of ${n}`} style={{flexDirection:'row',gap:6,alignItems:'center'}}>{Array.from({length:n},(_,k)=><View key={k} style={{width:k+1===r?size*2.5:size,height:size,borderRadius:size/2,backgroundColor:k+1<=r?c.accent:c.line}}/>)}</View>
 }
 function SalahArticle({pn,finish,close}){
  const{P,s,now,up}=useContext(Ctx),ins=useSafeAreaInsets(),{height:winH,width:winW}=useWindowDimensions();
@@ -1747,10 +1747,10 @@ function SalahArticle({pn,finish,close}){
    {children}
   </View>
  </View>;
- // Section opener: "RAKʿAH 2 OF 3", progress dots, a title, one line.
+ // Section opener: "UNIT 2 OF 3", progress dots, a title, one line.
  const Opener=({k,r,title,sub})=><View onLayout={mark(k)} style={{marginTop:96,paddingHorizontal:pad,alignItems:'center'}}>
   <View style={{width:40,height:1,backgroundColor:c.accent,marginBottom:22}}/>
-  <Kicker>{r?`RAKʿAH ${r} OF ${n}`:'FINAL SITTING'}</Kicker>
+  <Kicker>{r?`UNIT ${r} OF ${n}`:'FINAL SITTING'}</Kicker>
   {r&&<View style={{marginTop:12}}><RakDots c={c} n={n} r={r}/></View>}
   <T serif style={{fontSize:34,lineHeight:40,color:c.ink,marginTop:16,textAlign:'center'}}>{title}</T>
   {sub&&<T style={{fontSize:16,lineHeight:25,color:c.mut,marginTop:8,textAlign:'center',maxWidth:340}}>{sub}</T>}
@@ -1760,7 +1760,7 @@ function SalahArticle({pn,finish,close}){
   <View style={{width:30,height:30,borderRadius:15,backgroundColor:c.buttonText,alignItems:'center',justifyContent:'center'}}><Ic n={icon} s={16} c={c.button}/></View>
   <T style={{flex:1,fontSize:15,lineHeight:22,fontWeight:'600',color:c.buttonText}}>{children}</T>
  </View>;
- // The repeat rakʿah, as a vertical timeline: thumbnail, move, the words to say.
+ // The repeat unit, as a vertical timeline: thumbnail, move, the words to say.
  const moves=r=>[
   [2,'Stand',r<3?'Recite Al-Fātiḥah, then a short surah':'Recite Al-Fātiḥah only',r<3&&meta.aloud?'Aloud':r>=3&&meta.aloud?'Quietly':null],
   [4,'Bow once',st[4].tr,null,'3×'],
@@ -1786,7 +1786,7 @@ function SalahArticle({pn,finish,close}){
   </View>};
  const fat=allFatiha?FATIHA:FATIHA.slice(0,2);
  const later=Array.from({length:n-1},(_,k)=>k+2);
- const afterRak=r=>r===n?'Stay sitting for the final sitting below.':r===2&&n>2?'Stay sitting for a short tashahhud, then stand for rakʿah 3.':`Stand up for rakʿah ${r+1}.`;
+ const afterRak=r=>r===n?'Stay sitting for the final sitting below.':r===2&&n>2?'Stay sitting for a short tashahhud, then stand for unit 3.':`Stand up for unit ${r+1}.`;
  const words=['Two','Three','Four'][n-2];
  return<Modal visible animationType="slide" onRequestClose={close}><View style={{flex:1,backgroundColor:c.bg}}>
   <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
@@ -1800,31 +1800,31 @@ function SalahArticle({pn,finish,close}){
     <View style={{paddingHorizontal:pad,paddingTop:32,alignItems:'center'}}>
      <Kicker>THE PRAYER</Kicker>
      <T serif style={{fontSize:50,lineHeight:56,color:c.ink,marginTop:8,letterSpacing:-.5}}>{name}</T>
-     <T serif style={{fontSize:19,lineHeight:28,fontStyle:'italic',color:c.mut,marginTop:10,textAlign:'center'}}>{meta.when}. {words} rakʿahs.</T>
+     <T serif style={{fontSize:19,lineHeight:28,fontStyle:'italic',color:c.mut,marginTop:10,textAlign:'center'}}>{meta.when}. {words} units.</T>
     </View>
     {/* Prayer switcher */}
-    <View accessibilityRole="tablist" style={{flexDirection:'row',marginHorizontal:pad,marginTop:28,padding:4,borderRadius:99,backgroundColor:c.tint}}>
-     {ORDER.map(p=>{const on=p===name;return<Pressable key={p} accessibilityRole="tab" accessibilityState={{selected:on}} accessibilityLabel={`${p}, ${RK[p]} rakʿahs`} onPress={()=>switchTo(p)} style={{flex:1,height:48,borderRadius:99,alignItems:'center',justifyContent:'center',backgroundColor:on?c.button:'transparent'}}>
-      <T style={{fontSize:13,fontWeight:'600',color:on?c.buttonText:c.ink}}>{p}</T><T style={{fontSize:10,lineHeight:13,color:on?c.buttonText:c.mut}}>{RK[p]} rakʿahs</T>
+    <View accessibilityRole="tablist" style={{flexDirection:'row',marginHorizontal:pad,marginTop:32,padding:5,borderRadius:99,backgroundColor:c.tint}}>
+     {ORDER.map(p=>{const on=p===name;return<Pressable key={p} accessibilityRole="tab" accessibilityState={{selected:on}} accessibilityLabel={`${p}, ${RK[p]} units`} onPress={()=>switchTo(p)} style={{flex:1,height:44,borderRadius:99,alignItems:'center',justifyContent:'center',backgroundColor:on?c.button:'transparent'}}>
+      <T style={{fontSize:14,fontWeight:on?'600':'500',color:on?c.buttonText:c.ink}}>{p}</T>
      </Pressable>})}
     </View>
     {/* Map of the prayer */}
-    <View style={{marginHorizontal:pad,marginTop:44}}>
+    <View style={{marginHorizontal:pad,marginTop:56}}>
      <Kicker>YOUR MAP</Kicker>
      <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:8}}>How {name} flows</T>
-     <T style={{fontSize:14,lineHeight:21,color:c.mut,marginTop:6}}>Every rakʿah is the same cycle: stand and recite, bow once, rise, then two prostrations with a short sit between them.</T>
+     <T style={{fontSize:15,lineHeight:24,color:c.mut,marginTop:10,marginBottom:8}}>The prayer is made of units, called rakʿahs. Every unit is the same cycle: stand and recite, bow once, rise, then two prostrations with a short sit between them.</T>
      <View style={{marginTop:18}}>
       {Array.from({length:n},(_,k)=>{const r=k+1;return<View key={r}>
-       <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:12}}>
+       <View style={{flexDirection:'row',alignItems:'center',gap:16,paddingVertical:14}}>
         <View style={{width:34,height:34,borderRadius:17,backgroundColor:r<3?c.accent:c.block,alignItems:'center',justifyContent:'center'}}><T serif style={{fontSize:16,color:r<3?c.bg:c.ink}}>{r}</T></View>
-        <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600',color:c.ink}}>Rakʿah {r}</T><T style={{fontSize:13,color:c.mut}}>{r<3?'Al-Fātiḥah and a short surah':'Al-Fātiḥah only'}{meta.aloud?(r<3?' · aloud':' · quietly'):''}</T></View>
+        <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600',color:c.ink}}>Unit {r}</T><T style={{fontSize:13,color:c.mut}}>{r<3?'Al-Fātiḥah and a short surah':'Al-Fātiḥah only'}{meta.aloud?(r<3?' · aloud':' · quietly'):''}</T></View>
        </View>
        {(r===2&&n>2)&&<View style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:6}}><View style={{width:34,alignItems:'center'}}><Ic n="pause" s={14} c={c.accent}/></View><T style={{fontSize:13,fontWeight:'600',color:c.accent}}>Short sitting, then stand</T></View>}
       </View>})}
       <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:6}}><View style={{width:34,alignItems:'center'}}><Ic n="flag" s={14} c={c.accent}/></View><T style={{fontSize:13,fontWeight:'600',color:c.accent}}>Final sitting and salām</T></View>
      </View>
     </View>
-    {/* Rakʿah 1 in full */}
+    {/* Unit 1 in full */}
     <Opener k="r1" r={1} title="Begin" sub="Face the qibla. Stand still for a moment and intend this prayer in your heart."/>
     <Step i={1} img={0} title="Raise your hands" side="right"><Body>Lift your hands to your ears or shoulders to start the prayer.</Body><Say {...st[0]}/></Step>
     <Step i={2} img={2} title="Stand and recite" side="left">
@@ -1851,24 +1851,24 @@ function SalahArticle({pn,finish,close}){
      <Say ar="رَبَّنَا وَلَكَ الْحَمْدُ" tr="Rabbanā wa laka-l-ḥamd" en="Our Lord, all praise is Yours." style={{marginTop:10}}/></Step>
     <Step i={5} img={6} title="First prostration" side="right"><Body>Say Allāhu akbar and go down: forehead, nose, palms, knees and toes on the ground.</Body><Say {...st[6]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
     <Step i={6} img={7} title="Sit between the two" side="left"><Body>Say Allāhu akbar and sit up for a moment.</Body><Say {...st[7]}/></Step>
-    <Step i={7} img={8} title="Second prostration" side="right"><Body>Say Allāhu akbar and go down again, just like the first. Every rakʿah has two prostrations.</Body><Say {...st[8]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
-    <Next icon="arrow-up">{`That is rakʿah 1. Say Allāhu akbar and stand up for rakʿah 2.`}</Next>
-    {/* Later rakʿahs as follow-along timelines */}
+    <Step i={7} img={8} title="Second prostration" side="right"><Body>Say Allāhu akbar and go down again, just like the first. Every unit has two prostrations.</Body><Say {...st[8]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
+    <Next icon="arrow-up">{`That is unit 1. Say Allāhu akbar and stand up for unit 2.`}</Next>
+    {/* Later units as follow-along timelines */}
     {later.map(r=><React.Fragment key={r}>
-     <Opener k={`r${r}`} r={r} title={r<3?'Same as rakʿah 1':'Fātiḥah only'} sub={r<3?'The same moves and words, without raising your hands or the opening praise. Follow along below.':'The same moves, but after Al-Fātiḥah go straight to bowing. No surah.'}/>
+     <Opener k={`r${r}`} r={r} title={r<3?'Same as unit 1':'Fātiḥah only'} sub={r<3?'The same moves and words, without raising your hands or the opening praise. Follow along below.':'The same moves, but after Al-Fātiḥah go straight to bowing. No surah.'}/>
      <Timeline r={r}/>
      {r===2&&n>2&&<View style={{marginHorizontal:pad,marginTop:40}}>
       <View style={{padding:20,borderRadius:22,borderWidth:1,borderColor:c.line}}>
        <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ic n="pause" s={14} c={c.accent}/><Kicker>SHORT SITTING</Kicker></View>
        <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:10}}>Sit and say the tashahhud</T>
-       <T style={{fontSize:15,lineHeight:23,color:c.mut,marginTop:6}}>Just the tashahhud here. Then say Allāhu akbar and stand up for rakʿah 3.</T>
+       <T style={{fontSize:15,lineHeight:23,color:c.mut,marginTop:6}}>Just the tashahhud here. Then say Allāhu akbar and stand up for unit 3.</T>
        <Say {...st[10]}/>
       </View>
      </View>}
      <Next icon={r===n?'arrow-down':r===2&&n>2?'pause':'arrow-up'}>{afterRak(r)}</Next>
     </React.Fragment>)}
     {/* Final sitting */}
-    <Opener k="final" title="Close the prayer" sub={`After the second prostration of rakʿah ${n}, stay sitting.`}/>
+    <Opener k="final" title="Close the prayer" sub={`After the second prostration of unit ${n}, stay sitting.`}/>
     <Step i={8} img={10} title="Tashahhud" side="right"><Body>Rest your hands on your thighs and say:</Body><Say {...st[10]}/></Step>
     <Step i={9} img={11} title="Blessings on the Prophet" side="left"><Body>Then send blessings on the Prophet {rich('ﷺ')}.</Body><Say {...SALAWAT}/></Step>
     <Step i={10} img={12} title="Your own dua" side="right"><Body>{S.dua}</Body></Step>
@@ -1888,7 +1888,7 @@ function SalahArticle({pn,finish,close}){
    <View pointerEvents="box-none" style={{flexDirection:'row',alignItems:'center',paddingHorizontal:16,width:'100%',maxWidth:600,alignSelf:'center'}}>
     <Pressable accessibilityRole="button" accessibilityLabel="Close prayer guide" onPress={close} style={{width:38,height:38,borderRadius:19,backgroundColor:P.isDark?'rgba(255,255,255,.08)':'rgba(255,255,255,.85)',borderWidth:1,borderColor:c.line,alignItems:'center',justifyContent:'center',...GLASS}}><Ic n="close" s={18} c={c.ink}/></Pressable>
     <A.View pointerEvents="none" style={[{flex:1,alignItems:'center',marginRight:38,gap:5},barStyle]}>
-     <T style={{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.ink}}>{name.toUpperCase()}{cur&&cur[0]==='r'?`  ·  RAKʿAH ${cur.slice(1)} OF ${n}`:cur==='final'?'  ·  FINAL SITTING':''}</T>
+     <T style={{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.ink}}>{name.toUpperCase()}{cur&&cur[0]==='r'?`  ·  UNIT ${cur.slice(1)} OF ${n}`:cur==='final'?'  ·  FINAL SITTING':''}</T>
      {cur&&cur[0]==='r'&&<RakDots c={c} n={n} r={+cur.slice(1)} size={5}/>}
     </A.View>
    </View>
