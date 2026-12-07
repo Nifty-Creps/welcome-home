@@ -14,7 +14,8 @@ import Svg,{Circle,G as SG,Path,Text as SText,Defs,LinearGradient as SLinear,Rad
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA,WUDHU_ARTICLE} from './lib/core';
 import {COURSE} from './lib/learning';
-import {STORIES,DUAS,AYAHS,ayahOfDay,duaForNow} from './lib/content';
+import {STORIES,AYAHS,ayahOfDay} from './lib/content';
+import {FEELINGS,ROUTINES,duaById,routineForNow} from './lib/duas';
 import {VIDEO_SHELVES,courseLessons,courseSections,ytThumb,ytWatch,ytEmbed,ytList} from './lib/videos';
 import {getCommunityQuestion,listCommunityQuestions,QUESTION_CATEGORIES,submitCommunityQuestion,supabaseConfigured} from './lib/communityQuestions';
 
@@ -1328,51 +1329,114 @@ function Quran(){
  </View>
 }
 
-/* ---------- Duas ---------- */
-function DuaCard({d,first}){
- const{P,s,up}=useContext(Ctx),reduced=useReducedMotion(),[open,setOpen]=useState(false),saved=(s.savedDuas||[]).includes(d.id),color=d.cat==='Heart'?'#7A3E57':'#8A5A1C';
- return<View style={{borderTopWidth:first?0:1,borderColor:P.line}}>
-  <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:14,paddingHorizontal:14}}>
-   <View style={{width:40,height:40,borderRadius:13,backgroundColor:tint(color,.12),alignItems:'center',justifyContent:'center'}}><Ic n={d.icon} s={19} c={color}/></View>
-   <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600'}}>{d.title}</T><M style={{fontSize:13,marginTop:1}} numberOfLines={open?undefined:1}>{open?d.src:d.en}</M></View>
-   {saved&&!open&&<Ic n="heart" s={15} c="#B5482F"/>}
-   <Ic n={open?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
-  </Pressable>
-  {open&&<A.View style={[{paddingHorizontal:16,paddingBottom:16},enter(reduced,220,6)]}>
-   <T style={{fontFamily:ARABIC_FONT,fontSize:26,lineHeight:46,textAlign:'right',writingDirection:'rtl'}}>{d.ar}</T>
-   <T serif style={{fontStyle:'italic',fontSize:15,lineHeight:22,color:color,marginTop:8}}>{d.tr}</T>
-   <T style={{fontSize:16,lineHeight:24,marginTop:6}}>{d.en}</T>
-   {d.note&&<M style={{fontSize:13,lineHeight:19,marginTop:8}}>{d.note}</M>}
-   <View style={{flexDirection:'row',gap:10,marginTop:14}}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Listen to ${d.title}`} onPress={()=>{Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:40,paddingHorizontal:16,borderRadius:99,backgroundColor:tint(color,.12)}}><Ic n="volume-high-outline" s={16} c={color}/><T style={{fontSize:14,fontWeight:'600',color}}>Listen</T></Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel={saved?`Remove ${d.title} from saved`:`Save ${d.title}`} onPress={()=>up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:40,paddingHorizontal:16,borderRadius:99,backgroundColor:saved?tint('#B5482F',.12):P.soft}}><Ic n={saved?'heart':'heart-outline'} s={16} c={saved?'#B5482F':P.mut}/><T style={{fontSize:14,fontWeight:'600',color:saved?'#B5482F':P.ink}}>{saved?'Saved':'Save'}</T></Pressable>
-   </View>
-  </A.View>}
+/* ---------- Duas: by feeling, and the everyday essentials ----------
+   Written for reverts: transliteration first, a plain "simply put" meaning, then the Arabic. */
+function DuaItem({d,color,index}){
+ const{P,s,up}=useContext(Ctx),[n,setN]=useState(0),saved=(s.savedDuas||[]).includes(d.id),[showAr,setShowAr]=useState(true);
+ const done=d.count?n>=d.count:false;
+ return<View style={{marginTop:14,borderRadius:22,backgroundColor:P.card,padding:18}}>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+   {index!=null&&<View style={{width:24,height:24,borderRadius:12,backgroundColor:tint(color,.16),alignItems:'center',justifyContent:'center'}}><T style={{fontSize:12,fontWeight:'700',color:P.isDark?P.ink:color}}>{index+1}</T></View>}
+   <T style={{flex:1,fontSize:14,fontWeight:'700',color:P.isDark?P.ink:color}}>{rich(d.title)}</T>
+   {d.count?<T style={{fontSize:12,fontWeight:'600',color:P.mut}}>{d.count===1?'Once':`${d.count} times`}</T>:null}
+  </View>
+  <T serif style={{fontSize:19,lineHeight:28,marginTop:10,fontStyle:'italic'}}>{d.tr}</T>
+  <M style={{fontSize:12,fontWeight:'700',letterSpacing:.6,marginTop:12}}>SIMPLY PUT</M>
+  <T style={{fontSize:16,lineHeight:24,marginTop:3}}>{rich(d.en)}</T>
+  {showAr&&<View style={{marginTop:14,borderRadius:16,backgroundColor:P.soft,paddingHorizontal:14,paddingVertical:10}}><T style={{fontFamily:ARABIC_FONT,fontSize:d.ar.length>200?21:25,lineHeight:d.ar.length>200?40:46,textAlign:'right',writingDirection:'rtl'}}>{d.ar}</T></View>}
+  {d.note&&<M style={{fontSize:13,lineHeight:19,marginTop:12}}>{rich(d.note)}</M>}
+  <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8,marginTop:14}}>
+   <Pressable accessibilityRole="button" accessibilityLabel={`Listen to ${d.title}`} onPress={()=>{haptic.tap();Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:40,paddingHorizontal:14,borderRadius:99,backgroundColor:P.soft}}><Ic n="volume-high-outline" s={16} c={P.ink}/><T style={{fontSize:14,fontWeight:'600'}}>Listen</T></Pressable>
+   {d.count>1&&<Pressable accessibilityRole="button" accessibilityLabel={`Count, ${n} of ${d.count}`} onPress={()=>{if(done){setN(0);return}haptic.select();const m=n+1;setN(m);if(m>=d.count)haptic.ok()}} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:40,paddingHorizontal:14,borderRadius:99,backgroundColor:done?OK_GREEN:P.soft}}><Ic n={done?'checkmark':'finger-print-outline'} s={16} c={done?'#fff':P.ink}/><T style={{fontSize:14,fontWeight:'600',color:done?'#fff':P.ink}}>{done?'Done':`Tap to count · ${n}/${d.count}`}</T></Pressable>}
+   <Pressable accessibilityRole="button" accessibilityLabel={saved?`Remove ${d.title} from saved`:`Save ${d.title}`} onPress={()=>{haptic.select();up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})}} style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:saved?tint('#B5482F',.14):P.soft}}><Ic n={saved?'heart':'heart-outline'} s={17} c={saved?'#C2553A':P.ink}/></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={showAr?'Hide Arabic':'Show Arabic'} onPress={()=>setShowAr(v=>!v)} style={{minHeight:40,justifyContent:'center',paddingHorizontal:6}}><T style={{fontSize:13,fontWeight:'600',color:P.mut}}>{showAr?'Hide Arabic':'Show Arabic'}</T></Pressable>
+  </View>
+  <SourceChip src={d.src} color={color}/>
  </View>
 }
 
-function Duas(){
- const{P,s,now}=useContext(Ctx),[cat,setCat]=useState('All'),moment=duaForNow(new Date(now));
- const saved=s.savedDuas||[],list=DUAS.filter(d=>cat==='All'||(cat==='Saved'?saved.includes(d.id):d.cat===cat));
- const h=new Date(now).getHours(),greeting=h<12?'This morning':h<18?'This afternoon':'This evening';
- return<View style={{marginHorizontal:2}}>
-  <T serif style={{fontSize:32,lineHeight:38}}>Duas</T>
-  <M style={{fontSize:15,marginTop:2}}>Short words for every moment of the day.</M>
-  <View style={{marginTop:20,borderRadius:26,overflow:'hidden',backgroundColor:'#5B3F1D'}}>
-   <View pointerEvents="none" style={{position:'absolute',left:-40,bottom:-40}}><Star8 size={150} color="#fff" opacity={.07}/></View>
-   <View style={{padding:20}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n="time-outline" s={15} c="#F2C98A"/><T style={{color:'#F2C98A',fontSize:13,fontWeight:'700'}}>{greeting} · {moment.title}</T></View>
-    <T style={{fontFamily:ARABIC_FONT,color:'#fff',fontSize:30,lineHeight:54,textAlign:'right',writingDirection:'rtl',marginTop:12}}>{moment.ar}</T>
-    <T serif style={{color:'#F2C98A',fontStyle:'italic',fontSize:15,lineHeight:22,marginTop:6}}>{moment.tr}</T>
-    <T style={{color:'#fff',fontSize:17,lineHeight:25,marginTop:6}}>{moment.en}</T>
-    <Pressable accessibilityRole="button" accessibilityLabel="Listen" onPress={()=>{Speech.stop();Speech.speak(moment.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:16,minHeight:44,paddingHorizontal:16,borderRadius:99,backgroundColor:'#fff'}}><Ic n="play" s={16} c="#5B3F1D"/><T keep style={{fontWeight:'700',fontSize:14,color:'#5B3F1D'}}>Listen</T></Pressable>
-   </View>
+function DuaSheet({open,close}){
+ const{P}=useContext(Ctx),ins=useSafeAreaInsets();
+ useEffect(()=>()=>{Speech.stop()},[]);
+ if(!open)return null;
+ const{kind,item}=open,feeling=kind==='feeling',list=(kind==='saved'?item.ids:item.duas).map(duaById).filter(Boolean);
+ const color=feeling?item.bg:item.tone||P.clay,accent=feeling?mixHex(item.bg,'#000000',.35):mixHex(item.tone||'#B4532F','#000000',.3);
+ return<Modal visible animationType="slide" onRequestClose={()=>{Speech.stop();close()}}>
+  <View style={{flex:1,backgroundColor:P.bg}}>
+   <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
+   <ScrollView contentContainerStyle={{paddingTop:ins.top+10,paddingHorizontal:18,paddingBottom:ins.bottom+40,width:'100%',maxWidth:600,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={()=>{Speech.stop();close()}} hitSlop={8} style={{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card}}><Ic n="close" s={20}/></Pressable>
+    {feeling?<View style={{marginTop:14,borderRadius:24,backgroundColor:item.bg,padding:22,overflow:'hidden'}}>
+     <View pointerEvents="none" style={{position:'absolute',right:-30,top:-30,width:150,height:150,borderRadius:75,backgroundColor:'rgba(255,255,255,.22)'}}/>
+     <View pointerEvents="none" style={{position:'absolute',right:34,top:30}}><Ionicons name={item.icon} size={34} color={item.ink} style={{opacity:.55}}/></View>
+     <T keep style={{fontSize:14,fontWeight:'600',color:item.ink,opacity:.75}}>I’m feeling</T>
+     <T keep style={{fontSize:30,lineHeight:36,fontWeight:'700',color:item.ink,marginTop:2}}>{item.label.toLowerCase()}</T>
+     <T keep serif style={{fontSize:16,lineHeight:24,color:item.ink,marginTop:12,paddingRight:10}}>{item.word}</T>
+    </View>
+    :<View style={{marginTop:14}}>
+     <T style={{fontSize:30,lineHeight:36,fontWeight:'700'}}>{item.title}</T>
+     <M style={{fontSize:15,marginTop:2}}>{item.sub}{kind==='saved'?'':` · ${list.length} duas`}</M>
+    </View>}
+    {list.map((d,i)=><DuaItem key={d.id+i} d={d} color={accent} index={kind==='routine'?i:null}/>)}
+    <M style={{fontSize:13,lineHeight:19,textAlign:'center',marginTop:22,paddingHorizontal:12}}>You can always talk to Allah in your own words, in any language. These are words the Prophet ﷺ and the prophets before him used.</M>
+   </ScrollView>
   </View>
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:24,paddingBottom:2}}>
-   {[['All'],['Daily'],['Heart'],['Saved']].map(([c])=>{const on=cat===c;return<Pressable key={c} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setCat(c)}} style={{flexDirection:'row',alignItems:'center',minHeight:40,paddingHorizontal:16,borderRadius:99,borderWidth:1,borderColor:on?P.clay:P.line,backgroundColor:on?P.clay:P.card}}><T style={{fontSize:14,fontWeight:'600',color:on?'#fff':P.ink}}>{c}{c==='Saved'&&saved.length?` · ${saved.length}`:''}</T></Pressable>})}
-  </ScrollView>
-  {list.length?<Card style={{padding:0,marginTop:14,borderRadius:22,overflow:'hidden'}}>{list.map((d,i)=><DuaCard key={d.id} d={d} first={!i}/>)}</Card>:<View style={{alignItems:'center',paddingVertical:30}}><Ic n="heart-outline" s={28} c={P.mut}/><M style={{fontSize:15,marginTop:8,textAlign:'center'}}>Tap the heart on any dua to keep it here.</M></View>}
-  <M style={{fontSize:12,lineHeight:18,textAlign:'center',marginTop:20,marginBottom:8,paddingHorizontal:16}}>You can make duʿāʾ in any language. These are the words the Prophet ﷺ taught, if you’d like to learn them.</M>
+ </Modal>
+}
+
+function FeelingCard({f,onPress}){
+ return<Pressable accessibilityRole="button" accessibilityLabel={`I’m feeling ${f.label}. ${f.line}`} onPress={onPress} style={({pressed})=>({marginTop:10,height:78,borderRadius:16,backgroundColor:f.bg,overflow:'hidden',justifyContent:'center',paddingHorizontal:20,transform:[{scale:pressed?.98:1}]})}>
+  <View pointerEvents="none" style={{position:'absolute',right:-18,top:-26,width:110,height:110,borderRadius:55,backgroundColor:'rgba(255,255,255,.22)'}}/>
+  <View pointerEvents="none" style={{position:'absolute',right:86,bottom:-14,width:34,height:34,borderRadius:17,backgroundColor:'rgba(255,255,255,.18)'}}/>
+  <View pointerEvents="none" style={{position:'absolute',right:26}}><Ionicons name={f.icon} size={30} color={f.ink} style={{opacity:.55}}/></View>
+  <T keep style={{fontSize:17,fontWeight:'700',color:f.ink}}>{f.label}</T>
+  <T keep style={{fontSize:13,color:f.ink,opacity:.72,marginTop:1}}>{f.line}</T>
+ </Pressable>
+}
+
+function Duas(){
+ const{P,s,now}=useContext(Ctx),[sheet,setSheet]=useState(null),[more,setMore]=useState(false),r=routineForNow(new Date(now));
+ const saved=(s.savedDuas||[]).filter(id=>duaById(id)),feelings=more?FEELINGS:FEELINGS.slice(0,6);
+ const nowBg=P.isDark?'#2E2A26':'#2F2B28';
+ return<View>
+  <T style={{fontSize:28,lineHeight:34,fontWeight:'700'}}>Duas</T>
+  <M style={{fontSize:15,marginTop:2}}>Words for every feeling, and every day.</M>
+
+  <Pressable accessibilityRole="button" accessibilityLabel={`Right now: ${r.title}, ${r.duas.length} duas`} onPress={()=>{haptic.tap();setSheet({kind:'routine',item:r})}} style={({pressed})=>({marginTop:18,borderRadius:18,backgroundColor:nowBg,padding:18,flexDirection:'row',alignItems:'center',gap:14,overflow:'hidden',transform:[{scale:pressed?.98:1}]})}>
+   <View pointerEvents="none" style={{position:'absolute',right:-46,bottom:-56,width:120,height:120,borderRadius:60,backgroundColor:r.tone,opacity:.9}}/>
+   <View style={{width:48,height:48,borderRadius:24,backgroundColor:'#F7F1EA',alignItems:'center',justifyContent:'center'}}><Ionicons name="play" size={20} color="#2F2B28" style={{marginLeft:3}}/></View>
+   <View style={{flex:1}}>
+    <T keep style={{fontSize:12,fontWeight:'700',letterSpacing:.6,color:'#F7F1EACC'}}>RIGHT NOW</T>
+    <T keep style={{fontSize:17,fontWeight:'700',color:'#F7F1EA',marginTop:2}}>{r.id==='moments'?'Duas for the day':`${r.title} remembrance`}</T>
+    <T keep style={{fontSize:13,color:'#F7F1EACC',marginTop:1}}>{r.duas.length} duas · a few minutes</T>
+   </View>
+  </Pressable>
+
+  <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>How are you feeling?</T>
+  <M style={{fontSize:14,marginTop:2,marginBottom:4}}>Tap a feeling for duas that fit it.</M>
+  {feelings.map(f=><FeelingCard key={f.id} f={f} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}}/>)}
+  <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setMore(!more)}} style={{marginTop:10,minHeight:46,borderRadius:16,backgroundColor:P.card,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6}}><T style={{fontSize:14,fontWeight:'600'}}>{more?'Fewer feelings':`More feelings · ${FEELINGS.length-6}`}</T><Ic n={more?'chevron-up':'chevron-down'} s={16} c={P.mut}/></Pressable>
+
+  <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Every day</T>
+  <M style={{fontSize:14,marginTop:2}}>The essentials, morning to night.</M>
+  <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:12}}>
+   {ROUTINES.map(x=><Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.title}, ${x.duas.length} duas`} onPress={()=>{haptic.tap();setSheet({kind:'routine',item:x})}} style={({pressed})=>({width:'48.5%',flexGrow:1,minHeight:132,borderRadius:20,backgroundColor:P.card,padding:16,justifyContent:'space-between',transform:[{scale:pressed?.98:1}]})}>
+    <View style={{width:40,height:40,borderRadius:20,backgroundColor:tint(x.tone,P.isDark?.3:.35),alignItems:'center',justifyContent:'center'}}><Ic n={x.icon} s={20} c={P.ink}/></View>
+    <View><T style={{fontSize:16,fontWeight:'700'}}>{x.title}</T><M style={{fontSize:13,marginTop:1}}>{x.duas.length} duas · {x.sub}</M></View>
+   </Pressable>)}
+  </View>
+
+  {saved.length>0&&<>
+   <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Saved</T>
+   <Pressable accessibilityRole="button" onPress={()=>{haptic.tap();setSheet({kind:'saved',item:{title:'Saved duas',sub:'The ones you keep coming back to',ids:saved}})}} style={{marginTop:12,borderRadius:20,backgroundColor:P.card,padding:16,flexDirection:'row',alignItems:'center',gap:14}}>
+    <View style={{width:40,height:40,borderRadius:20,backgroundColor:tint('#C2553A',.14),alignItems:'center',justifyContent:'center'}}><Ic n="heart" s={18} c="#C2553A"/></View>
+    <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'700'}}>{saved.length} saved {saved.length===1?'dua':'duas'}</T><M numberOfLines={1} style={{fontSize:13,marginTop:1}}>{saved.map(id=>duaById(id).title).join(' · ')}</M></View>
+    <Ic n="chevron-forward" s={17} c={P.mut}/>
+   </Pressable>
+  </>}
+
+  <M style={{fontSize:12,lineHeight:18,textAlign:'center',marginTop:24,marginBottom:8,paddingHorizontal:16}}>Transliteration is a bridge while you learn to read Arabic. Each dua lists its source so you can check it with a teacher.</M>
+  <DuaSheet open={sheet} close={()=>setSheet(null)}/>
  </View>
 }
 
