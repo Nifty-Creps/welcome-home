@@ -27,11 +27,11 @@ const GLASS=Platform.OS==='web'?{backdropFilter:'blur(18px) saturate(140%)',Webk
 const DARK={bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322C',clay:'#B5533F',soft:'#33291F',dk:'#F2ECE6',dkt:'#1A1613'};
 /* ---------- Theme: each tab's photo sets the mood; light and dark share the same hues.
    shade = the colour the photo fades into, ink = text, accent = a warm complement to the shade
-   (apricot against lake teal, rose against dusk violet, amber against glacier blue, gold against desert sky). */
+   (apricot against lake teal, rose against dusk violet, amber against misty forest, gold against desert sky). */
 const THEMES={
  home:{dark:{shade:'#0E2226',accent:'#D9744E'},light:{shade:'#EDF2F0',ink:'#12282B',accent:'#A8492B'}},
  prayer:{dark:{shade:'#211A2E',accent:'#D46F78'},light:{shade:'#F4EEF1',ink:'#2A2133',accent:'#A3424F'}},
- learn:{dark:{shade:'#121C21',accent:'#D0963A'},light:{shade:'#F3F0E8',ink:'#18231F',accent:'#8A5716'}},
+ learn:{dark:{shade:'#141D1A',accent:'#D0963A'},light:{shade:'#F1F2EC',ink:'#18231F',accent:'#8A5716'}},
  quran:{dark:{shade:'#13202A',accent:'#D9A75A'},light:{shade:'#F2EFE7',ink:'#16242B',accent:'#2F6150'}},
 };
 const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));return`rgba(${n[0]},${n[1]},${n[2]},${a})`};
@@ -181,28 +181,31 @@ const ridgePath=(peaks,base,W=400,H=300)=>{let d=`M0 ${H} L0 ${base}`;for(let x=
 const STARS=Array.from({length:34},(_,i)=>[(i*97)%400,(i*53)%150+6,((i*31)%10)/10]);
 /* Full-screen backdrop: the tab's photo fills the screen under a shade tinted to the photo,
    drifts very slowly, moves at a quarter of scroll speed and darkens as you read down. */
-const SHADE={home:'#0E2226',prayer:'#211A2E',learn:'#14222B',quran:'#13202A'};
+/* Tabs with long lists: the photo stays in the header and the page below is a plain, quiet colour. */
+const CALM_TABS=['learn'];
+const SHADE={home:'#0E2226',prayer:'#211A2E',learn:'#141D1A',quran:'#13202A'};
 function Backdrop({tab,sy}){
- const{P}=useContext(Ctx),reduced=useReducedMotion(),photo=SCENE_PHOTOS[tab]||SCENE_PHOTOS.home,shade=P.shade,dk=P.isDark;
+ const{P}=useContext(Ctx),reduced=useReducedMotion(),photo=SCENE_PHOTOS[tab]||SCENE_PHOTOS.home,shade=P.shade,dk=P.isDark,calm=CALM_TABS.includes(tab);
  const move=useAnimatedStyle(()=>({transform:[{translateY:reduced?0:-Math.min(Math.max(sy.value,0),600)*.25}]}));
- const deepen=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[0,320],[0,.55],Extrapolation.CLAMP)}));
+ const deepen=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[0,320],[0,calm?.9:.55],Extrapolation.CLAMP)}));
  return<View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:shade,overflow:'hidden'}}>
   <A.View style={[{position:'absolute',left:0,right:0,top:0,height:'78%'},move]}>
    <A.Image key={tab} source={photo} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%',...(reduced?{animationName:fadeKF,animationDuration:'240ms',animationFillMode:'both'}:{animationName:{from:{transform:[{scale:1.04}]},to:{transform:[{scale:1.12}]}},animationDuration:'38s',animationTimingFunction:'ease-in-out',animationIterationCount:'infinite',animationDirection:'alternate',animationFillMode:'both'})}}/>
   </A.View>
   <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none" style={{position:'absolute'}}>
-   <Defs><SLinear id={`shade-${tab}-${dk?'d':'l'}`} x1="0" y1="0" x2="0" y2="1">
+   <Defs><SLinear id={`shade-${tab}-${dk?'d':'l'}${calm?'c':''}`} x1="0" y1="0" x2="0" y2="1">
     <Stop offset="0" stopColor={dk?'#000':shade} stopOpacity={dk?.3:.1}/><Stop offset=".12" stopColor={shade} stopOpacity=".04"/>
-    <Stop offset=".2" stopColor={shade} stopOpacity=".1"/><Stop offset=".3" stopColor={shade} stopOpacity={dk?.5:.6}/><Stop offset=".44" stopColor={shade} stopOpacity={dk?.84:.9}/><Stop offset=".64" stopColor={shade} stopOpacity=".97"/><Stop offset="1" stopColor={shade} stopOpacity="1"/>
+    {calm?<><Stop offset=".18" stopColor={shade} stopOpacity=".08"/><Stop offset=".28" stopColor={shade} stopOpacity={dk?.6:.7}/><Stop offset=".38" stopColor={shade} stopOpacity=".96"/><Stop offset=".46" stopColor={shade} stopOpacity="1"/></>
+    :<><Stop offset=".2" stopColor={shade} stopOpacity=".1"/><Stop offset=".3" stopColor={shade} stopOpacity={dk?.5:.6}/><Stop offset=".44" stopColor={shade} stopOpacity={dk?.84:.9}/><Stop offset=".64" stopColor={shade} stopOpacity=".97"/></>}<Stop offset="1" stopColor={shade} stopOpacity="1"/>
    </SLinear></Defs>
-   <Rect x="0" y="0" width="10" height="100" fill={`url(#shade-${tab}-${dk?'d':'l'})`}/>
+   <Rect x="0" y="0" width="10" height="100" fill={`url(#shade-${tab}-${dk?'d':'l'}${calm?'c':''})`}/>
   </Svg>
   <A.View style={[{...StyleSheet.absoluteFillObject,backgroundColor:shade},deepen]}/>
  </View>
 }
 
 /* Photo scenes per tab (filled in when photos are added). Night uses its own photo when there is one. */
-const SCENE_PHOTOS={home:require('./assets/scene-home.jpg'),prayer:require('./assets/scene-prayer.jpg'),learn:require('./assets/scene-learn.jpg'),quran:require('./assets/scene-quran.jpg')};
+const SCENE_PHOTOS={home:require('./assets/scene-home.jpg'),prayer:require('./assets/scene-prayer.jpg'),learn:require('./assets/scene-learn-mist.jpg'),quran:require('./assets/scene-quran.jpg')};
 function Scene({tab,height}){
  const{P,s,now}=useContext(Ctx),phase=skyPhase(s.loc,new Date(now)),ph=SKY[phase],r=RIDGES[tab]||RIDGES.home,H=300;
  const photo=(ph.dark&&phase==='night'&&SCENE_PHOTOS.night)||SCENE_PHOTOS[tab];
@@ -654,20 +657,20 @@ function PathNode({state,icon,title,offset,bubble,unit,onPress,guide}){
 }
 
 function UnitBanner({unit,index,doneCount}){
- const total=unit.lessons.length;
- return<View style={{borderRadius:24,overflow:'hidden',backgroundColor:unit.color}}>
-  <Image source={unit.image} accessible={false} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%'}}/>
-  <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,bottom:0,backgroundColor:unit.edge,opacity:.66}}/>
-  <View style={{padding:18,paddingTop:22}}>
-   <T style={{color:'#FFFFFFCC',fontSize:12,fontWeight:'700',letterSpacing:1.2,textTransform:'uppercase'}}>Unit {index+1}</T>
-   <T serif style={{color:'#fff',fontSize:26,lineHeight:31,marginTop:4}}>{unit.title}</T>
-   <T style={{color:'#FFFFFFE0',fontSize:14,marginTop:2}}>{unit.sub}</T>
-   <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:14}}>
-    <View style={{flex:1,height:6,borderRadius:3,backgroundColor:'#FFFFFF38',overflow:'hidden'}}><View style={{width:`${doneCount/total*100}%`,height:6,borderRadius:3,backgroundColor:'#fff'}}/></View>
-    <T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>{doneCount}/{total}</T>
+ const{P}=useContext(Ctx),total=unit.lessons.length;
+ return<Card style={{marginTop:0,padding:14,borderRadius:22,flexDirection:'row',alignItems:'center',gap:14}}>
+  <View style={{width:64,height:64,borderRadius:16,overflow:'hidden',backgroundColor:unit.color,alignItems:'center',justifyContent:'center'}}>
+   {unit.image?<Image source={unit.image} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%'}}/>:<Star8 size={30} color="#fff" opacity={.85}/>}
+  </View>
+  <View style={{flex:1}}>
+   <T style={{fontSize:12,fontWeight:'700',letterSpacing:1,textTransform:'uppercase',color:P.clay}}>Unit {index+1}</T>
+   <T serif style={{fontSize:21,lineHeight:26,marginTop:2}}>{unit.title}</T>
+   <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:8}}>
+    <View style={{flex:1,height:5,borderRadius:3,backgroundColor:P.line,overflow:'hidden'}}><View style={{width:`${doneCount/total*100}%`,height:5,borderRadius:3,backgroundColor:P.clay}}/></View>
+    <M style={{fontSize:13,fontWeight:'600'}}>{doneCount}/{total}</M>
    </View>
   </View>
- </View>
+ </Card>
 }
 
 /* One quiet row for a unit that is finished or not open yet */
@@ -705,7 +708,7 @@ function LearnPath(){
   <T serif style={{fontSize:32,lineHeight:38}}>Grow in faith</T>
   <M style={{fontSize:15,marginTop:2}}>{doneTotal} of {FLAT.length} lessons · no rush</M>
 
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:18,paddingVertical:12,paddingHorizontal:14,borderRadius:18,backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
     <Ic n={streak?'sunny':'sunny-outline'} s={18} c="#D98A1E"/>
     <T style={{fontSize:14,fontWeight:'600'}}>{streak?`${streak} ${streak===1?'day':'days'}`:learnedToday?'Today':'This week'}</T>
