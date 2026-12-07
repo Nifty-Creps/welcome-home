@@ -1235,65 +1235,72 @@ function StoryViewer({story,close}){
 
 /* ---------- Quran: reader with per-verse reflections ---------- */
 function Quran(){
- const{P,s,up,openLesson}=useContext(Ctx),[meaningVisible,setMeaningVisible]=useState(true),[reflectOpen,setReflectOpen]=useState(false),[story,setStory]=useState(null),[playing,setPlaying]=useState(false);
- const verseIndex=Math.max(0,Math.min(FATIHA.length-1,s.quranVerse||0)),verse=FATIHA[verseIndex],bookmarks=s.quranBookmarks||[],bookmarked=bookmarks.includes(verseIndex),tafseer=QURAN_TAFSEER[verseIndex];
- const changeVerse=delta=>{Speech.stop();setPlaying(false);const next=Math.max(0,Math.min(FATIHA.length-1,verseIndex+delta));up(o=>delta>0?{quranVerse:next,fatihaProg:Math.max(o.fatihaProg||0,next===FATIHA.length-1?FATIHA.length:next),days:withToday(o.days)}:{quranVerse:next})};
- const toggleBookmark=()=>up(o=>{const current=o.quranBookmarks||[],next=current.includes(verseIndex)?current.filter(index=>index!==verseIndex):[...current,verseIndex];return{quranBookmarks:next}});
- const playVerse=()=>{Speech.stop();Speech.speak(verse.ar,{language:'ar-SA',rate:.75})};
- const playTafseer=()=>{if(playing){Speech.stop();setPlaying(false);return}setPlaying(true);Speech.speak(tafseer.text,{language:'en',rate:.92,onDone:()=>setPlaying(false),onStopped:()=>setPlaying(false),onError:()=>setPlaying(false)})};
+ const{P,s,up,openLesson}=useContext(Ctx),reduced=useReducedMotion(),[open,setOpen]=useState(false),[meaningVisible,setMeaningVisible]=useState(true),[reflect,setReflect]=useState(null),[story,setStory]=useState(null),[playing,setPlaying]=useState(null);
+ const bookmarks=s.quranBookmarks||[];
+ const toggleBookmark=i=>{haptic.select();up(o=>{const cur=o.quranBookmarks||[];return{quranBookmarks:cur.includes(i)?cur.filter(x=>x!==i):[...cur,i]}})};
+ const stop=()=>{Speech.stop();setPlaying(null)};
+ const speak=(key,text,opts)=>{if(playing===key){stop();return}Speech.stop();setPlaying(key);Speech.speak(text,{...opts,onDone:()=>setPlaying(null),onStopped:()=>setPlaying(null),onError:()=>setPlaying(null)})};
+ const toggleOpen=()=>{haptic.tap();if(open){stop();setReflect(null)}else up(o=>({days:withToday(o.days)}));setOpen(!open)};
  useEffect(()=>()=>{Speech.stop()},[]);
  const read=s.storiesRead||[],friday=new Date().getDay()===5;
  const featured=friday?STORIES.find(x=>x.id==='cave'):STORIES.find(x=>!read.includes(x.id))||STORIES[0];
  const green='#3D5A3A',greenInk=P.isDark?'#A8C89E':green;
- const savedAyahs=AYAHS.filter(a=>(s.savedAyahs||[]).includes(a.ref)),saved=[...bookmarks.slice().sort((a,b)=>a-b).map(i=>({key:`f${i}`,ar:FATIHA[i].ar,en:FATIHA[i].en,ref:`Al-Fātiḥah 1:${i+1}`,go:()=>{haptic.select();up({quranVerse:i})}})),...savedAyahs.map(a=>({key:a.ref,ar:a.ar,en:a.en,ref:a.ref}))];
+ const savedAyahs=AYAHS.filter(a=>(s.savedAyahs||[]).includes(a.ref)),saved=[...bookmarks.slice().sort((a,b)=>a-b).map(i=>({key:`f${i}`,ar:FATIHA[i].ar,en:FATIHA[i].en,ref:`Al-Fātiḥah 1:${i+1}`,go:()=>{haptic.select();setOpen(true);setReflect(i)}})),...savedAyahs.map(a=>({key:a.ref,ar:a.ar,en:a.en,ref:a.ref}))];
  const more=[
   {t:'What Al-Fātiḥah means',d:'A short lesson, word by word',ic:'bookmarks-outline',go:()=>openLesson('fatiha-meaning')},
   {t:'Read the whole Quran',d:'Arabic with English, on quran.com',ic:'book-outline',go:()=>Linking.openURL('https://quran.com').catch(()=>{})},
   {t:'Find a Quran class',d:'Learn to read with a teacher near you',ic:'navigate-outline',go:()=>Linking.openURL('https://www.google.com/maps/search/quran+classes+near+me').catch(()=>{})}
  ];
+
  return<View style={{marginHorizontal:2}}>
   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Star8 size={14} color={P.clay}/><T style={{color:P.clay,fontWeight:'600',fontSize:13}}>Read · Listen · Reflect</T></View>
   <T serif style={{fontSize:32,lineHeight:38,marginTop:4}}>The Quran</T>
   <M style={{fontSize:15,marginTop:2}}>A little each day, at your own pace.</M>
 
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:24,marginBottom:12}}>
-   <T style={{fontSize:18,fontWeight:'700'}}>Continue reading</T>
-   <Pressable accessibilityRole="button" accessibilityLabel={bookmarked?'Remove verse bookmark':'Bookmark this verse'} onPress={toggleBookmark} style={{flexDirection:'row',alignItems:'center',gap:5,minHeight:44}}><Ic n={bookmarked?'bookmark':'bookmark-outline'} s={18} c={greenInk}/><T style={{fontSize:14,fontWeight:'600',color:greenInk}}>{bookmarked?'Saved':'Save'}</T></Pressable>
-  </View>
-  <View style={{borderRadius:26,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
-   <View style={{backgroundColor:green,paddingHorizontal:18,paddingVertical:14,flexDirection:'row',alignItems:'center',gap:12}}>
+  {/* Al-Fātiḥah: a card that drops open to all seven verses, read top to bottom. */}
+  <View style={{marginTop:24,borderRadius:26,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
+   <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityLabel={`Al-Fātiḥah, The Opening, ${FATIHA.length} verses. ${open?'Close':'Open to read'}`} onPress={toggleOpen} style={{backgroundColor:green,paddingHorizontal:18,paddingVertical:16,flexDirection:'row',alignItems:'center',gap:12}}>
     <Star8 size={26} color="#ffffff" opacity={.9}/>
-    <View style={{flex:1}}><T serif style={{color:'#fff',fontSize:20}}>Al-Fātiḥah</T><T style={{color:'#FFFFFFCC',fontSize:13}}>The Opening · verse {verseIndex+1} of {FATIHA.length}</T></View>
+    <View style={{flex:1}}><T serif style={{color:'#fff',fontSize:20}}>Al-Fātiḥah</T><T style={{color:'#FFFFFFCC',fontSize:13}}>The Opening · {FATIHA.length} verses</T></View>
     <T style={{fontFamily:ARABIC_FONT,color:'#fff',fontSize:22}}>الفاتحة</T>
-   </View>
-   <View style={{flexDirection:'row',gap:4,paddingHorizontal:18,paddingTop:14}}>{FATIHA.map((_,index)=><Pressable key={index} accessibilityRole="button" accessibilityLabel={`Go to verse ${index+1}`} onPress={()=>up({quranVerse:index})} hitSlop={8} style={{flex:1,height:6,borderRadius:3,backgroundColor:index<=verseIndex?green:P.line}}/>)}</View>
-   <View style={{paddingHorizontal:20,paddingTop:22,paddingBottom:18,alignItems:'center'}}>
-    <T style={{fontFamily:ARABIC_FONT,fontSize:verse.ar.length>55?27:34,lineHeight:verse.ar.length>55?50:60,textAlign:'center',writingDirection:'rtl'}}>{verse.ar}</T>
-    {meaningVisible&&<>
-     <T serif style={{fontStyle:'italic',fontSize:16,textAlign:'center',marginTop:8,color:greenInk}}>{verse.tr}</T>
-     <T serif style={{fontSize:18,lineHeight:27,textAlign:'center',marginTop:8}}>{verse.en}</T>
-    </>}
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:14,marginTop:22}}>
-     <Pressable accessibilityRole="button" accessibilityLabel="Previous verse" disabled={verseIndex===0} onPress={()=>changeVerse(-1)} style={{width:48,height:48,borderRadius:24,borderWidth:2,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:verseIndex===0?.4:1}}><Ic n="arrow-back" s={20}/></Pressable>
-     <Chunky label="Listen to this verse" onPress={playVerse} color={green} edge="#283C26" radius={32} style={{width:64,height:64}}><Ic n="play" s={26} c="#fff"/></Chunky>
-     <Pressable accessibilityRole="button" accessibilityLabel="Next verse" disabled={verseIndex===FATIHA.length-1} onPress={()=>changeVerse(1)} style={{width:48,height:48,borderRadius:24,borderWidth:2,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:verseIndex===FATIHA.length-1?.4:1}}><Ic n="arrow-forward" s={20}/></Pressable>
-    </View>
-    <Pressable accessibilityRole="button" onPress={()=>setMeaningVisible(v=>!v)} style={{marginTop:12,minHeight:40,justifyContent:'center'}}><T style={{fontSize:14,color:P.mut,fontWeight:'600'}}>{meaningVisible?'Hide meaning':'Show meaning'}</T></Pressable>
-   </View>
-   <Pressable accessibilityRole="button" accessibilityState={{expanded:reflectOpen}} onPress={()=>setReflectOpen(v=>!v)} style={{borderTopWidth:1,borderColor:P.line,backgroundColor:P.soft,paddingHorizontal:18,paddingVertical:14}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
-     <Ic n="leaf-outline" s={18} c={greenInk}/>
-     <View style={{flex:1}}><T style={{fontSize:13,fontWeight:'700',color:greenInk}}>Reflection on this verse</T><T serif style={{fontSize:17,marginTop:1}}>{tafseer.title}</T></View>
-     <Ic n={reflectOpen?'chevron-up':'chevron-down'} s={18} c={P.mut}/>
-    </View>
-    {reflectOpen&&<>
-     <T style={{fontSize:16,lineHeight:24,marginTop:10}}>{tafseer.text}</T>
-     <Pressable accessibilityRole="button" accessibilityLabel={playing?'Stop reflection':'Listen to reflection'} onPress={playTafseer} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:44,paddingHorizontal:14,borderRadius:99,backgroundColor:P.card}}><Ic n={playing?'pause':'volume-high-outline'} s={17} c={greenInk}/><T style={{fontSize:14,fontWeight:'700',color:greenInk}}>{playing?'Stop':'Listen'}</T></Pressable>
-    </>}
+    <View style={{width:32,height:32,borderRadius:16,backgroundColor:'rgba(255,255,255,.16)',alignItems:'center',justifyContent:'center'}}><Ic n={open?'chevron-up':'chevron-down'} s={18} c="#fff"/></View>
    </Pressable>
+   {!open&&<Pressable accessibilityRole="button" accessibilityLabel="Read Al-Fātiḥah" onPress={toggleOpen} style={{paddingHorizontal:18,paddingVertical:16,flexDirection:'row',alignItems:'center',gap:12}}>
+    <View style={{flex:1}}><T style={{fontFamily:ARABIC_FONT,fontSize:22,lineHeight:40,textAlign:'right',writingDirection:'rtl'}} numberOfLines={1}>{FATIHA[0].ar}</T><M style={{fontSize:14,marginTop:2}}>The surah said in every prayer. Tap to read all seven verses.</M></View>
+   </Pressable>}
+   {open&&<A.View style={enter(reduced,220,6)}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,paddingTop:14,paddingBottom:4}}>
+     <Pressable accessibilityRole="button" accessibilityLabel={playing==='all'?'Stop':'Listen to the whole surah'} onPress={()=>speak('all',FATIHA.map(v=>v.ar).join(' '),{language:'ar-SA',rate:.75})} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:40,paddingHorizontal:15,borderRadius:99,backgroundColor:green}}><Ic n={playing==='all'?'pause':'play'} s={15} c="#fff"/><T style={{fontSize:14,fontWeight:'700',color:'#fff'}}>{playing==='all'?'Stop':'Listen to all'}</T></Pressable>
+     <View style={{flex:1}}/>
+     <Pressable accessibilityRole="button" accessibilityState={{selected:meaningVisible}} onPress={()=>{haptic.select();setMeaningVisible(v=>!v)}} style={{minHeight:40,justifyContent:'center',paddingHorizontal:6}}><T style={{fontSize:14,color:P.mut,fontWeight:'600'}}>{meaningVisible?'Hide meaning':'Show meaning'}</T></Pressable>
+    </View>
+    {FATIHA.map((v,i)=>{const marked=bookmarks.includes(i),r=reflect===i,t=QURAN_TAFSEER[i];return<View key={i} style={{paddingHorizontal:16,paddingTop:16,paddingBottom:14,borderTopWidth:i?1:0,borderColor:P.line}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+      <View style={{width:30,height:30,alignItems:'center',justifyContent:'center'}}><Star8 size={30} color={greenInk} opacity={.18}/><T style={{position:'absolute',fontSize:12,fontWeight:'700',color:greenInk}}>{i+1}</T></View>
+      <View style={{flex:1}}/>
+      <Pressable accessibilityRole="button" accessibilityLabel={playing===i?'Stop':`Listen to verse ${i+1}`} onPress={()=>speak(i,v.ar,{language:'ar-SA',rate:.75})} hitSlop={4} style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}><Ic n={playing===i?'pause':'volume-high-outline'} s={19} c={greenInk}/></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={marked?`Remove bookmark from verse ${i+1}`:`Save verse ${i+1}`} onPress={()=>toggleBookmark(i)} hitSlop={4} style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}><Ic n={marked?'bookmark':'bookmark-outline'} s={19} c={greenInk}/></Pressable>
+     </View>
+     <T style={{fontFamily:ARABIC_FONT,fontSize:28,lineHeight:52,textAlign:'right',writingDirection:'rtl',marginTop:4}}>{v.ar}</T>
+     {meaningVisible&&<>
+      <T serif style={{fontStyle:'italic',fontSize:15,lineHeight:22,marginTop:6,color:greenInk}}>{v.tr}</T>
+      <T serif style={{fontSize:17,lineHeight:25,marginTop:4}}>{v.en}</T>
+     </>}
+     {t&&<Pressable accessibilityRole="button" accessibilityState={{expanded:r}} onPress={()=>{haptic.select();if(r&&playing==='t'+i)stop();setReflect(r?null:i)}} style={{marginTop:12,borderRadius:16,backgroundColor:P.soft,paddingHorizontal:14,paddingVertical:11}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+       <Ic n="leaf-outline" s={16} c={greenInk}/>
+       <View style={{flex:1}}><T style={{fontSize:12,fontWeight:'700',color:greenInk}}>Reflection</T><T serif style={{fontSize:16,marginTop:1}}>{t.title}</T></View>
+       <Ic n={r?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
+      </View>
+      {r&&<>
+       <T style={{fontSize:15,lineHeight:23,marginTop:8}}>{t.text}</T>
+       <Pressable accessibilityRole="button" accessibilityLabel={playing==='t'+i?'Stop reflection':'Listen to reflection'} onPress={()=>speak('t'+i,t.text,{language:'en',rate:.92})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:10,minHeight:40,paddingHorizontal:14,borderRadius:99,backgroundColor:P.card}}><Ic n={playing==='t'+i?'pause':'volume-high-outline'} s={16} c={greenInk}/><T style={{fontSize:14,fontWeight:'700',color:greenInk}}>{playing==='t'+i?'Stop':'Listen'}</T></Pressable>
+      </>}
+     </Pressable>}
+    </View>})}
+    <Pressable accessibilityRole="button" accessibilityLabel="Close Al-Fātiḥah" onPress={toggleOpen} style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:48,borderTopWidth:1,borderColor:P.line}}><T style={{fontSize:14,fontWeight:'600',color:P.mut}}>Close</T><Ic n="chevron-up" s={16} c={P.mut}/></Pressable>
+   </A.View>}
   </View>
-
-
   <T style={{fontSize:18,fontWeight:'700',marginTop:32,marginBottom:12}}>Story of the week</T>
   <StoryFeature story={featured} onOpen={setStory}/>
 
