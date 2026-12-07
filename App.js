@@ -39,8 +39,24 @@ const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slic
 /* Flat tabs: no photo and no glass. A plain warm page with soft solid cards, like a quiet reading room. */
 const FLAT_TABS=['learn'];
 const FLATP={
- light:{isDark:false,glass:false,flat:true,bg:'#FFFCF8',shade:'#FFFCF8',card:'#F6F1EB',soft:'#EEE7DF',line:'rgba(43,39,36,.08)',ink:'#2B2724',mut:'#716861',clay:'#B4532F',dk:'#2B2724',dkt:'#fff',tab:'#FFFCF8',seg:'#F1EBE4',segOn:'#FFFFFF'},
- dark:{isDark:true,glass:false,flat:true,bg:'#191715',shade:'#191715',card:'#24211E',soft:'#2E2A26',line:'rgba(255,255,255,.07)',ink:'#F5EFE8',mut:'rgba(245,239,232,.68)',clay:'#E8946A',dk:'#F5EFE8',dkt:'#191715',tab:'#191715',seg:'#24211E',segOn:'#3A3531'}};
+ light:{isDark:false,glass:true,flat:true,bg:'#FBF7F2',shade:'#FBF7F2',card:'rgba(255,255,255,.58)',edge:'rgba(255,255,255,.9)',soft:'rgba(43,39,36,.05)',line:'rgba(43,39,36,.08)',ink:'#2B2724',mut:'#716861',clay:'#B4532F',dk:'#2B2724',dkt:'#fff',tab:'rgba(251,247,242,.8)',seg:'rgba(255,255,255,.5)',segOn:'#FFFFFF',
+  glow:['#F6C9A8','#C9DCC4','#D9CCE8']},
+ dark:{isDark:true,glass:true,flat:true,bg:'#171513',shade:'#171513',card:'rgba(255,255,255,.06)',edge:'rgba(255,255,255,.09)',soft:'rgba(255,255,255,.07)',line:'rgba(255,255,255,.07)',ink:'#F5EFE8',mut:'rgba(245,239,232,.68)',clay:'#E8946A',dk:'#F5EFE8',dkt:'#171513',tab:'rgba(23,21,19,.8)',seg:'rgba(255,255,255,.06)',segOn:'rgba(255,255,255,.14)',
+  glow:['#7A4A30','#34503F','#4B3F66']}};
+/* Frosted glass for cards on flat pages: a thin bright edge, a soft blur and a faint shadow. */
+const FG=P=>P.flat?{borderWidth:1,borderColor:P.edge,...GLASS,shadowColor:'#5A4630',shadowOpacity:P.isDark?0:.07,shadowRadius:18,shadowOffset:{width:0,height:8}}:null;
+/* Soft colour glows behind flat pages, so the glass has something gentle to blur. */
+function Glow(){
+ const{P}=useContext(Ctx),[a,b,c]=P.glow||[],o=P.isDark?.55:.9;
+ return<View pointerEvents="none" style={StyleSheet.absoluteFill}>
+  <Svg width="100%" height="100%" viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice">
+   <Defs>{[a,b,c].map((col,i)=><SRadial key={i} id={`glow${i}`} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor={col} stopOpacity={o}/><Stop offset="1" stopColor={col} stopOpacity="0"/></SRadial>)}</Defs>
+   <Circle cx="12" cy="22" r="48" fill="url(#glow0)"/>
+   <Circle cx="96" cy="78" r="46" fill="url(#glow1)"/>
+   <Circle cx="10" cy="150" r="50" fill="url(#glow2)"/>
+  </Svg>
+ </View>
+}
 const makeP=(tab,mode)=>{if(FLAT_TABS.includes(tab))return FLATP[mode];const t=(THEMES[tab]||THEMES.home)[mode];
  if(mode==='dark')return{isDark:true,glass:true,bg:t.shade,shade:t.shade,card:'rgba(255,255,255,.10)',line:'rgba(255,255,255,.15)',soft:'rgba(255,255,255,.11)',ink:'#FBF7F2',mut:'rgba(251,247,242,.8)',clay:t.accent,dk:'#FBF7F2',dkt:t.shade,tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)'};
  return{isDark:false,glass:true,bg:t.shade,shade:t.shade,card:'rgba(255,255,255,.66)',line:rgba(t.ink,.10),soft:rgba(t.ink,.06),ink:t.ink,mut:rgba(t.ink,.78),clay:t.accent,dk:t.ink,dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.55)'}};
@@ -129,7 +145,7 @@ const Pressable=React.forwardRef(({style,noScale,onPressIn,onPressOut,...p},ref)
   onPressIn={e=>{live&&setDown(true);onPressIn&&onPressIn(e)}} onPressOut={e=>{setDown(false);onPressOut&&onPressOut(e)}}
   style={{...b,transform:tf,transitionProperty:'transform',transitionDuration:'120ms',transitionTimingFunction:EASE_OUT}}/>});
 const Ic=({n,s=22,c})=>{const{P}=useContext(Ctx),g=useContext(GlassCtx);return<Ionicons name={n} size={s} color={g?lift(c||P.ink):(c||P.ink)} accessible={false} importantForAccessibility="no" aria-hidden/>};
-const Card=({style,...p})=>{const{P}=useContext(Ctx);return<View {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:24,padding:16,marginTop:12},P.glass&&GLASS,style]}/>};
+const Card=({style,...p})=>{const{P}=useContext(Ctx);return<View {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:24,padding:16,marginTop:12},P.glass&&GLASS,FG(P),style]}/>};
 const Btn=({label,onPress,dark,style,disabled})=>{const{P}=useContext(Ctx);return<Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[{backgroundColor:dark?P.dk:P.clay,borderRadius:99,paddingVertical:14,paddingHorizontal:18,minHeight:52,justifyContent:'center',alignItems:'center',opacity:disabled?0.6:1},style]}><T style={{color:dark?P.dkt:'#fff',fontWeight:'600',fontSize:15}}>{label}</T></Pressable>};
 const Round=({n,onPress,dim,s=44})=>{const{P}=useContext(Ctx);return<Pressable onPress={onPress} style={{width:s,height:s,borderRadius:s/2,borderWidth:1,borderColor:P.line,backgroundColor:P.card,alignItems:'center',justifyContent:'center',opacity:dim?.4:1}}><Ic n={n} s={18}/></Pressable>};
 const Chip=({label,on,onPress})=>{const{P}=useContext(Ctx);return<Pressable onPress={onPress} style={{paddingVertical:9,paddingHorizontal:16,minHeight:40,justifyContent:'center',borderRadius:99,borderWidth:1,borderColor:on?P.clay:P.line,backgroundColor:on?P.clay:P.card,marginRight:8}}><T style={{color:on?'#fff':P.ink}}>{label}</T></Pressable>};
@@ -271,7 +287,7 @@ function App(){
  const V={home:Home,prayer:Prayer,learn:Learn,quran:Quran}[tab]||Home;
  const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['quran','Quran']];const askOpen=tab==='learn'&&learnView==='questions';
  return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark?'light-content':'dark-content'}/>
-  {!P.flat&&<Backdrop tab={tab} sy={sy}/>}
+  {P.flat?<Glow/>:<Backdrop tab={tab} sy={sy}/>}
   <A.ScrollView key={tab} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:P.flat?ins.top+14:ins.top+Math.round(Math.min(250,Math.max(150,winH*.3)))}}><GlassCtx.Provider value={P.isDark&&!P.flat}><V/></GlassCtx.Provider></View></A.ScrollView>
   <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,backgroundColor:P.tab,...GLASS}}>
    {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':'book-open';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<MosqueIcon size={22} color={color}/>:t[0]==='quran'?<QuranIcon size={22} color={color}/>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
@@ -461,7 +477,7 @@ function Star8({size=24,color,opacity=1}){
 function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
  const items=[['path','Path','map-outline'],['duas','Duas','hand-left-outline'],['watch','Watch','play-circle-outline'],['questions','Ask','chatbubbles-outline']];
- return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.seg,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS]}>
+ return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.seg,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS,P.flat&&{borderWidth:1,borderColor:P.edge}]}>
   {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?(P.segOn||P.card):'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
    <T numberOfLines={1} style={{fontSize:14,fontWeight:on?'600':'500',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
@@ -682,7 +698,7 @@ function PathLessonRow({l,unit,s,next,onPress,first}){
 
 function UnitCard({x,s,next,open,onToggle,openLesson}){
  const{P}=useContext(Ctx),reduced=useReducedMotion(),{u,ui,doneCount,state}=x,total=u.lessons.length,locked=state==='locked';
- return<View style={{marginTop:14,borderRadius:24,backgroundColor:P.card,overflow:'hidden',opacity:locked?.72:1}}>
+ return<View style={{marginTop:14,borderRadius:24,backgroundColor:P.card,...FG(P),overflow:'hidden',opacity:locked?.72:1}}>
   <Pressable accessibilityRole="button" accessibilityState={{expanded:open,disabled:locked}} disabled={locked||!onToggle} onPress={()=>{haptic.select();onToggle&&onToggle()}} style={{flexDirection:'row',alignItems:'center',gap:16,padding:16,paddingLeft:20}}>
    <View style={{flex:1}}>
    <M style={{fontSize:12,fontWeight:'700',letterSpacing:.6}}>UNIT {ui+1}</M>
@@ -713,7 +729,7 @@ function LearnPath(){
  return<View>
   <T style={{fontSize:28,lineHeight:34,fontWeight:'700'}}>{next?'Grow in faith':'You’ve finished the path'}</T>
   <M style={{fontSize:15,marginTop:2}}>{doneTotal} of {FLAT.length} lessons · no rush</M>
-  {!next&&<View style={{marginTop:12,borderRadius:22,backgroundColor:P.card,padding:20,flexDirection:'row',alignItems:'center',gap:14}}><Star8 size={34} color="#D98A1E"/><M style={{flex:1,fontSize:14,lineHeight:20}}>Open any unit below to revisit a lesson.</M></View>}
+  {!next&&<View style={{marginTop:12,borderRadius:22,backgroundColor:P.card,...FG(P),padding:20,flexDirection:'row',alignItems:'center',gap:14}}><Star8 size={34} color="#D98A1E"/><M style={{flex:1,fontSize:14,lineHeight:20}}>Open any unit below to revisit a lesson.</M></View>}
 
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -730,7 +746,7 @@ function LearnPath(){
   </View>
   :<UnitCard key={x.u.id} x={x} s={s} next={next} open={openUnit===x.u.id} onToggle={()=>setOpenUnit(openUnit===x.u.id?null:x.u.id)} openLesson={openLesson}/>)}
 
-  <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:32,padding:16,borderRadius:22,backgroundColor:P.card}}>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:32,padding:16,borderRadius:22,backgroundColor:P.card,...FG(P)}}>
    <View style={{width:40,height:40,borderRadius:20,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n="library-outline" s={19} c={P.clay}/></View>
    <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'700'}}>Keep exploring</T><M style={{fontSize:13}}>{LEARN_TOPICS.length} guides from Revert Guide</M></View>
    <Ic n={topicsOpen?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
@@ -1334,7 +1350,7 @@ function Quran(){
 function DuaItem({d,color,index}){
  const{P,s,up}=useContext(Ctx),[n,setN]=useState(0),saved=(s.savedDuas||[]).includes(d.id),[showAr,setShowAr]=useState(true);
  const done=d.count?n>=d.count:false;
- return<View style={{marginTop:14,borderRadius:22,backgroundColor:P.card,padding:18}}>
+ return<View style={{marginTop:14,borderRadius:22,backgroundColor:P.card,...FG(P),padding:18}}>
   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
    {index!=null&&<View style={{width:24,height:24,borderRadius:12,backgroundColor:tint(color,.16),alignItems:'center',justifyContent:'center'}}><T style={{fontSize:12,fontWeight:'700',color:P.isDark?P.ink:color}}>{index+1}</T></View>}
    <T style={{flex:1,fontSize:14,fontWeight:'700',color:P.isDark?P.ink:color}}>{rich(d.title)}</T>
@@ -1363,6 +1379,7 @@ function DuaSheet({open,close}){
  const color=feeling?item.bg:item.tone||P.clay,accent=feeling?mixHex(item.bg,'#000000',.35):mixHex(item.tone||'#B4532F','#000000',.3);
  return<Modal visible animationType="slide" onRequestClose={()=>{Speech.stop();close()}}>
   <View style={{flex:1,backgroundColor:P.bg}}>
+   <Glow/>
    <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
    <ScrollView contentContainerStyle={{paddingTop:ins.top+10,paddingHorizontal:18,paddingBottom:ins.bottom+40,width:'100%',maxWidth:600,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
     <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={()=>{Speech.stop();close()}} hitSlop={8} style={{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card}}><Ic n="close" s={20}/></Pressable>
@@ -1373,7 +1390,7 @@ function DuaSheet({open,close}){
      <T keep style={{fontSize:30,lineHeight:36,fontWeight:'700',color:item.ink,marginTop:2}}>{item.label.toLowerCase()}</T>
      <T keep serif style={{fontSize:16,lineHeight:24,color:item.ink,marginTop:12,paddingRight:10}}>{item.word}</T>
     </View>}
-    {feeling&&item.support&&<View style={{marginTop:14,borderRadius:20,backgroundColor:P.card,padding:18,borderLeftWidth:4,borderLeftColor:'#C2553A'}}>
+    {feeling&&item.support&&<View style={{marginTop:14,borderRadius:20,backgroundColor:P.card,...FG(P),padding:18,borderLeftWidth:4,borderLeftColor:'#C2553A'}}>
      <T style={{fontSize:16,fontWeight:'700'}}>You don’t have to carry this alone</T>
      <T style={{fontSize:15,lineHeight:22,marginTop:6}}>If you’re thinking about ending your life or hurting yourself, please talk to someone now. In the UK you can call Samaritans free, any time, on 116 123. In an emergency, call 999.</T>
      <Pressable accessibilityRole="button" accessibilityLabel="Call Samaritans on 116 123" onPress={()=>Linking.openURL('tel:116123').catch(()=>{})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:44,paddingHorizontal:16,borderRadius:99,backgroundColor:'#C2553A'}}><Ic n="call" s={16} c="#fff"/><T keep style={{fontSize:15,fontWeight:'700',color:'#fff'}}>Call 116 123</T></Pressable>
@@ -1425,12 +1442,12 @@ function Duas(){
    <View pointerEvents="none" style={{position:'absolute',right:-22,top:-22,width:70,height:70,borderRadius:35,backgroundColor:'rgba(255,255,255,.22)'}}/>
    <T keep numberOfLines={1} style={{flex:1,fontSize:15,fontWeight:'700',color:f.ink}}>{f.label}</T><Ionicons name={f.icon} size={20} color={f.ink} style={{opacity:.55}}/>
   </Pressable>)}</View>}
-  <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setMore(!more)}} style={{marginTop:10,minHeight:46,borderRadius:16,backgroundColor:P.card,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6}}><T style={{fontSize:14,fontWeight:'600'}}>{more?'Fewer feelings':`More feelings · ${FEELINGS.length-6}`}</T><Ic n={more?'chevron-up':'chevron-down'} s={16} c={P.mut}/></Pressable>
+  <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setMore(!more)}} style={{marginTop:10,minHeight:46,borderRadius:16,backgroundColor:P.card,...FG(P),alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6}}><T style={{fontSize:14,fontWeight:'600'}}>{more?'Fewer feelings':`More feelings · ${FEELINGS.length-6}`}</T><Ic n={more?'chevron-up':'chevron-down'} s={16} c={P.mut}/></Pressable>
 
   <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Every day</T>
   <M style={{fontSize:14,marginTop:2}}>The essentials, morning to night.</M>
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:12}}>
-   {ROUTINES.map(x=><Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.title}, ${x.duas.length} duas`} onPress={()=>{haptic.tap();setSheet({kind:'routine',item:x})}} style={({pressed})=>({width:'48.5%',flexGrow:1,minHeight:132,borderRadius:20,backgroundColor:P.card,padding:16,justifyContent:'space-between',transform:[{scale:pressed?.98:1}]})}>
+   {ROUTINES.map(x=><Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.title}, ${x.duas.length} duas`} onPress={()=>{haptic.tap();setSheet({kind:'routine',item:x})}} style={({pressed})=>({width:'48.5%',flexGrow:1,minHeight:132,borderRadius:20,backgroundColor:P.card,...FG(P),padding:16,justifyContent:'space-between',transform:[{scale:pressed?.98:1}]})}>
     <View style={{width:40,height:40,borderRadius:20,backgroundColor:tint(x.tone,P.isDark?.3:.35),alignItems:'center',justifyContent:'center'}}><Ic n={x.icon} s={20} c={P.ink}/></View>
     <View><T style={{fontSize:16,fontWeight:'700'}}>{x.title}</T><M style={{fontSize:13,marginTop:1}}>{x.duas.length} duas · {x.sub}</M></View>
    </Pressable>)}
@@ -1438,7 +1455,7 @@ function Duas(){
 
   {saved.length>0&&<>
    <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Saved</T>
-   <Pressable accessibilityRole="button" onPress={()=>{haptic.tap();setSheet({kind:'saved',item:{title:'Saved duas',sub:'The ones you keep coming back to',ids:saved}})}} style={{marginTop:12,borderRadius:20,backgroundColor:P.card,padding:16,flexDirection:'row',alignItems:'center',gap:14}}>
+   <Pressable accessibilityRole="button" onPress={()=>{haptic.tap();setSheet({kind:'saved',item:{title:'Saved duas',sub:'The ones you keep coming back to',ids:saved}})}} style={{marginTop:12,borderRadius:20,backgroundColor:P.card,...FG(P),padding:16,flexDirection:'row',alignItems:'center',gap:14}}>
     <View style={{width:40,height:40,borderRadius:20,backgroundColor:tint('#C2553A',.14),alignItems:'center',justifyContent:'center'}}><Ic n="heart" s={18} c="#C2553A"/></View>
     <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'700'}}>{saved.length} saved {saved.length===1?'dua':'duas'}</T><M numberOfLines={1} style={{fontSize:13,marginTop:1}}>{saved.map(id=>duaById(id).title).join(' · ')}</M></View>
     <Ic n="chevron-forward" s={17} c={P.mut}/>
