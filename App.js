@@ -765,18 +765,21 @@ function LearnPath(){
 
 /* ---------- Onboarding: six calm steps over the photo backdrops ---------- */
 const JOURNEY=[
- ['new','I just took my shahada','Welcome, truly. We’ll start with the very first steps, one at a time.'],
- ['year','Within the last year','We’ll help you build steady habits, without overwhelm.'],
- ['while','It’s been a while','Starting fresh is beautiful. Pick up wherever feels right.'],
- ['exploring','I’m still exploring Islam','Take your time. Learn at your own pace, with no pressure.'],
+ ['new','I just took my shahada','Welcome. We’ll start with the first steps.'],
+ ['year','Within the last year','Small, steady habits. No pressure.'],
+ ['while','Coming back after a while','Pick up wherever feels right.'],
+ ['exploring','Still exploring Islam','Take your time.'],
 ];
-const GOALS=[['pray','Learn to pray','moon-outline'],['basics','Understand the basics','sparkles-outline'],['quran','Read the Quran','book-outline'],['duas','Daily duas','hand-left-outline'],['people','Meet other reverts','people-outline']];
+const GOALS=[['pray','Learn to pray','moon-outline'],['basics','The basics','sparkles-outline'],['quran','Read the Quran','book-outline'],['duas','Daily duas','hand-left-outline']];
 const OB_STEPS=['welcome','name','journey','goals','reminders','ready'];
 const OB_PHOTO={welcome:'home',name:'home',journey:'learn',goals:'learn',reminders:'prayer',ready:'quran'};
+/* Onboarding glass: frosted cards over the photo, with a bright hairline edge. */
+const OB_EDGE=P=>P.isDark?'rgba(255,255,255,.14)':'rgba(255,255,255,.85)';
+const OB_GLASS=P=>({...(Platform.OS==='web'?{backdropFilter:'blur(22px) saturate(150%)',WebkitBackdropFilter:'blur(22px) saturate(150%)'}:null),shadowColor:'#2A2018',shadowOpacity:P.isDark?.25:.08,shadowRadius:20,shadowOffset:{width:0,height:8}});
 function OptionCard({label,icon,detail,on,onPress,multi}){
  const{P}=useContext(Ctx);
  return<Pressable accessibilityRole={multi?'checkbox':'radio'} accessibilityState={{checked:on}} onPress={onPress}
-  style={[{borderRadius:20,paddingVertical:15,paddingHorizontal:16,marginTop:10,backgroundColor:on?P.clay:P.card,borderWidth:1,borderColor:on?P.clay:P.line,transitionProperty:'backgroundColor',transitionDuration:'180ms'},!on&&GLASS]}>
+  style={[{borderRadius:20,paddingVertical:15,paddingHorizontal:16,marginTop:10,backgroundColor:on?tint(P.clay,.86):P.card,borderWidth:1,borderColor:on?'rgba(255,255,255,.35)':OB_EDGE(P),transitionProperty:'backgroundColor',transitionDuration:'180ms'},OB_GLASS(P)]}>
   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
    {icon&&<Ic n={icon} s={19} c={on?'#fff':P.ink}/>}
    <T style={{flex:1,fontSize:16,fontWeight:'600',color:on?'#fff':P.ink}}>{label}</T>
@@ -795,18 +798,18 @@ function Onboarding({open,finish}){
  const save=()=>up({name:name.trim()||s.name,journey,goals,rem,onboarded:true});
  const end=lesson=>{save();finish();if(lesson){const first=FLAT[0];if(first)setTimeout(()=>openLesson(first.id),250)}};
  const canNext=step==='journey'?!!journey:step==='goals'?goals.length>0:true;
- const focus=goals.map(g=>(GOALS.find(x=>x[0]===g)||[])[1]).filter(Boolean);
+ const focus=goals.map(g=>({pray:'prayer',basics:'the basics',quran:'the Quran',duas:'daily duas'})[g]).filter(Boolean);
  const q=(t,sub)=><><T serif style={{fontSize:30,lineHeight:36,textAlign:'center'}}>{t}</T>{sub&&<M style={{fontSize:15,lineHeight:21,textAlign:'center',marginTop:8,paddingHorizontal:10}}>{sub}</M>}</>;
  const dots=i>0&&i<OB_STEPS.length-1;
  return<Modal visible animationType="fade" onRequestClose={()=>i?go(-1):null}>
   <GlassCtx.Provider value={P.isDark}>
   <View style={{flex:1,backgroundColor:shade}}>
    <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
-    <A.Image key={OB_PHOTO[step]} source={SCENE_PHOTOS[OB_PHOTO[step]]} accessible={false} resizeMode="cover" style={{position:'absolute',left:0,right:0,top:0,height:step==='welcome'?'100%':'62%',animationName:fadeKF,animationDuration:'420ms',animationTimingFunction:EASE_OUT,animationFillMode:'both'}}/>
+    <A.Image key={OB_PHOTO[step]} source={SCENE_PHOTOS[OB_PHOTO[step]]} accessible={false} resizeMode="cover" style={{position:'absolute',left:0,right:0,top:0,height:'100%',animationName:fadeKF,animationDuration:'420ms',animationTimingFunction:EASE_OUT,animationFillMode:'both'}}/>
     <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none" style={{position:'absolute'}}>
      <Defs><SLinear id={`ob-${step}-${mode}`} x1="0" y1="0" x2="0" y2="1">
       {step==='welcome'?<><Stop offset="0" stopColor={shade} stopOpacity=".05"/><Stop offset={short?".1":".28"} stopColor={shade} stopOpacity=".2"/><Stop offset={short?".3":".5"} stopColor={shade} stopOpacity=".86"/><Stop offset=".68" stopColor={shade} stopOpacity=".96"/><Stop offset="1" stopColor={shade} stopOpacity="1"/></>
-      :<><Stop offset="0" stopColor={shade} stopOpacity=".25"/><Stop offset=".22" stopColor={shade} stopOpacity=".55"/><Stop offset=".4" stopColor={shade} stopOpacity=".92"/><Stop offset=".6" stopColor={shade} stopOpacity="1"/><Stop offset="1" stopColor={shade} stopOpacity="1"/></>}
+      :<><Stop offset="0" stopColor={shade} stopOpacity=".25"/><Stop offset=".15" stopColor={shade} stopOpacity=".62"/><Stop offset=".3" stopColor={shade} stopOpacity=".76"/><Stop offset=".7" stopColor={shade} stopOpacity=".74"/><Stop offset="1" stopColor={shade} stopOpacity=".88"/></>}
      </SLinear></Defs>
      <Rect x="0" y="0" width="10" height="100" fill={`url(#ob-${step}-${mode})`}/>
     </Svg>
@@ -823,35 +826,34 @@ function Onboarding({open,finish}){
     {step==='welcome'&&<View style={{paddingBottom:20}}>
      <View style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'center',marginBottom:14}}><Star8 size={18} color={P.clay}/><T style={{fontSize:13,fontWeight:'700',letterSpacing:2,textTransform:'uppercase',color:P.ink}}>Welcome Home</T></View>
      <T serif style={{fontSize:40,lineHeight:46,textAlign:'center'}}>A gentle companion for your first steps.</T>
-     <M style={{fontSize:16,lineHeight:23,textAlign:'center',marginTop:12,paddingHorizontal:8}}>Learn to pray, understand the basics and find your people. At your own pace, with no judgement.</M>
+     <M style={{fontSize:16,lineHeight:23,textAlign:'center',marginTop:12,paddingHorizontal:8}}>Prayer, Quran and duas, at your own pace.</M>
     </View>}
-    {step==='name'&&<>{q('What should we call you?','So we can greet you properly. You can change it any time.')}
-     <View style={{marginTop:26}}><Field P={P} value={name} onChangeText={setName} placeholder="Your first name" autoFocus={Platform.OS!=='web'} returnKeyType="next" onSubmitEditing={()=>go(1)} style={{backgroundColor:P.card,borderColor:P.line,color:P.ink,fontSize:18,textAlign:'center',paddingVertical:16,borderRadius:20}}/></View>
-     <M style={{fontSize:13,textAlign:'center',marginTop:12}}>Only ever stored on this phone.</M></>}
-    {step==='journey'&&<>{q('Where are you on your journey?','There’s no wrong answer. It just helps us meet you where you are.')}
+    {step==='name'&&<>{q('What should we call you?','You can change it any time.')}
+     <View style={{marginTop:26}}><Field P={P} value={name} onChangeText={setName} placeholder="Your first name" autoFocus={Platform.OS!=='web'} returnKeyType="next" onSubmitEditing={()=>go(1)} style={{backgroundColor:P.card,borderColor:OB_EDGE(P),color:P.ink,fontSize:18,textAlign:'center',paddingVertical:16,borderRadius:20,...OB_GLASS(P)}}/></View>
+     <M style={{fontSize:13,textAlign:'center',marginTop:12}}>Stays on this phone.</M></>}
+    {step==='journey'&&<>{q('Where are you on your journey?','There’s no wrong answer.')}
      <View style={{marginTop:16}}>{JOURNEY.map(([k,l,d])=><OptionCard key={k} label={l} detail={d} on={journey===k} onPress={()=>{haptic.select();setJourney(k)}}/>)}</View></>}
-    {step==='goals'&&<>{q('What would help you most?','Choose as many as you like.')}
-     <View style={{marginTop:16}}>{GOALS.map(([k,l,ic])=><OptionCard key={k} multi icon={ic} label={l} on={goals.includes(k)} onPress={()=>{haptic.select();setGoals(g=>g.includes(k)?g.filter(x=>x!==k):[...g,k])}}/>)}</View>
-     <M style={{fontSize:13,textAlign:'center',marginTop:14}}>Your choices won’t lock anything. Everything stays open to you.</M></>}
-    {step==='reminders'&&<>{q('Never miss a prayer','A soft reminder at each prayer time, based on where you are.')}
+    {step==='goals'&&<>{q('What would help most?','Pick as many as you like.')}
+     <View style={{marginTop:16}}>{GOALS.map(([k,l,ic])=><OptionCard key={k} multi icon={ic} label={l} on={goals.includes(k)} onPress={()=>{haptic.select();setGoals(g=>g.includes(k)?g.filter(x=>x!==k):[...g,k])}}/>)}</View></>}
+    {step==='reminders'&&<>{q('Never miss a prayer','A gentle reminder at each prayer time.')}
      <View style={[{marginTop:24,borderRadius:22,padding:16,backgroundColor:P.card,borderWidth:1,borderColor:P.line,flexDirection:'row',gap:12,alignItems:'center'},GLASS]}>
       <View style={{width:40,height:40,borderRadius:12,backgroundColor:P.clay,alignItems:'center',justifyContent:'center'}}><Ic n="moon" s={20} c="#fff"/></View>
-      <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'700'}}>Maghrib time</T><M style={{fontSize:13,marginTop:1}}>It’s time for Maghrib prayer.</M></View><M style={{fontSize:12}}>now</M>
+      <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'700'}}>Maghrib time</T><M style={{fontSize:13,marginTop:1}}>It’s time to pray.</M></View><M style={{fontSize:12}}>now</M>
      </View>
-     <View style={[{marginTop:12,borderRadius:22,paddingHorizontal:16,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+     <View style={[{marginTop:12,borderRadius:22,paddingHorizontal:16,backgroundColor:P.card,borderWidth:1,borderColor:OB_EDGE(P)},OB_GLASS(P)]}>
       <Pressable accessibilityRole="button" onPress={()=>{haptic.tap();locate(true)}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:15,borderBottomWidth:1,borderColor:P.line}}>
-       <Ic n="location-outline" s={20} c={P.clay}/><View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>{s.loc.name}</T><M style={{fontSize:13}}>Tap to use your current location</M></View><Ic n="chevron-forward" s={17} c={P.mut}/>
+       <Ic n="location-outline" s={20} c={P.clay}/><View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>{s.loc.name}</T><M style={{fontSize:13}}>Use my location</M></View><Ic n="chevron-forward" s={17} c={P.mut}/>
       </Pressable>
       <View style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:13}}>
-       <Ic n="notifications-outline" s={20} c={P.clay}/><View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>Adhan reminders</T><M style={{fontSize:13}}>Five gentle chimes a day</M></View>
+       <Ic n="notifications-outline" s={20} c={P.clay}/><View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>Prayer reminders</T><M style={{fontSize:13}}>Five a day</M></View>
        <Switch value={rem} onValueChange={v=>{haptic.select();setRem(v)}} trackColor={{true:P.clay,false:P.line}}/>
       </View>
      </View></>}
     {step==='ready'&&<View style={{paddingTop:4}}>
-     {q(`Your path is ready${name.trim()?`, ${name.trim()}`:''}.`,focus.length?`Focused on ${focus.join(', ').replace(/, ([^,]*)$/,' and $1')}.`:'Everything is here whenever you need it.')}
+     {q(`You’re all set${name.trim()?`, ${name.trim()}`:''}.`,focus.length?`Starting with ${focus.join(', ').replace(/, ([^,]*)$/,' and $1')}.`:'Everything is here when you need it.')}
      <View style={{marginTop:22}}>
-      {[['shield-checkmark-outline','Private by design','Everything you add stays on this phone.'],['moon-outline',`Prayer times for ${s.loc.name}`,rem?'Reminders are on.':'You can turn reminders on any time.'],['sparkles-outline','Your first lesson','What the shahada means · 4 min']].map(([ic,t,d],n)=>
-       <A.View key={t} style={[{flexDirection:'row',alignItems:'center',gap:14,borderRadius:20,padding:15,marginTop:10,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS,enter(reduced,320,10,250+n*550)]}>
+      {[['shield-checkmark-outline','Private','Stays on this phone'],['moon-outline',`Prayer times for ${s.loc.name}`,rem?'Reminders on':'Reminders off'],['sparkles-outline','Your first lesson','The shahada · 4 min']].map(([ic,t,d],n)=>
+       <A.View key={t} style={[{flexDirection:'row',alignItems:'center',gap:14,borderRadius:20,padding:15,marginTop:10,backgroundColor:P.card,borderWidth:1,borderColor:OB_EDGE(P)},OB_GLASS(P),enter(reduced,320,10,250+n*550)]}>
         <View style={{width:40,height:40,borderRadius:12,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n={ic} s={20} c={P.clay}/></View>
         <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>{t}</T><M style={{fontSize:13,marginTop:1}}>{d}</M></View>
         <A.View style={{opacity:0,animationName:{from:{opacity:0,transform:[{scale:.9}]},to:{opacity:1,transform:[{scale:1}]}},animationDuration:'220ms',animationDelay:`${(reduced?0:550)+n*550}ms`,animationFillMode:'both',animationTimingFunction:EASE_OUT}}><Ic n="checkmark-circle" s={22} c={P.clay}/></A.View>
@@ -865,10 +867,10 @@ function Onboarding({open,finish}){
    <View style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:22,paddingBottom:ins.bottom+22,alignItems:'center'}}>
     <View style={{width:'100%',maxWidth:520}}>
      {step==='ready'?<>
-      <Btn label="Begin my first lesson" disabled={!ready} onPress={()=>end(true)}/>
-      <Pressable accessibilityRole="button" disabled={!ready} onPress={()=>end(false)} style={{minHeight:44,alignItems:'center',justifyContent:'center',marginTop:6,opacity:ready?1:.4}}><T style={{fontSize:15,fontWeight:'600',color:P.ink}}>Take a look around first</T></Pressable>
+      <Btn label="Start my first lesson" disabled={!ready} onPress={()=>end(true)}/>
+      <Pressable accessibilityRole="button" disabled={!ready} onPress={()=>end(false)} style={{minHeight:44,alignItems:'center',justifyContent:'center',marginTop:6,opacity:ready?1:.4}}><T style={{fontSize:15,fontWeight:'600',color:P.ink}}>Explore first</T></Pressable>
      </>:<Btn label={step==='welcome'?'Let’s begin':'Continue'} disabled={!canNext} onPress={()=>go(1)}/>}
-     {step==='welcome'&&<M style={{fontSize:12,textAlign:'center',marginTop:12}}>Free, private, and made with care in London.</M>}
+     {step==='welcome'&&<M style={{fontSize:12,textAlign:'center',marginTop:12}}>Free and private. Made in London.</M>}
     </View>
    </View>
   </View>
