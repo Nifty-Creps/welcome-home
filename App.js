@@ -4,6 +4,7 @@ import {SafeAreaProvider,useSafeAreaInsets} from 'react-native-safe-area-context
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as Speech from 'expo-speech';
+import {useAudioPlayer,useAudioPlayerStatus,setAudioModeAsync} from 'expo-audio';
 import * as Notifications from 'expo-notifications';
 import A,{FadeIn,useReducedMotion,ReducedMotionConfig,ReduceMotion,useSharedValue,useAnimatedStyle,useAnimatedScrollHandler,interpolate,Extrapolation} from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
@@ -1710,6 +1711,8 @@ function SalahSay({c,speak,ar,tr,en,x,style}){
    <T style={{fontSize:13,fontWeight:'600',color:c.accent}}>{open?'Hide meaning':'Show meaning'}</T><Ic n={open?'chevron-up':'chevron-down'} s={14} c={c.accent}/></Pressable>}
  </View>
 }
+// Al-Fātiḥah recited by Shaykh Maḥmūd Khalīl al-Ḥuṣarī, verse by verse (quran.com recitation 6, served from quranicaudio).
+const HUSARY=v=>`https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/001${String(v).padStart(3,'0')}.mp3`;
 // Dots for "Unit 2 of 3": done, current, still to come.
 function RakDots({c,n,r,size=8}){
  return<View accessible accessibilityLabel={`Unit ${r} of ${n}`} style={{flexDirection:'row',gap:6,alignItems:'center'}}>{Array.from({length:n},(_,k)=><View key={k} style={{width:k+1===r?size*2.5:size,height:size,borderRadius:size/2,backgroundColor:k+1<=r?c.accent:c.line}}/>)}</View>
@@ -1733,6 +1736,11 @@ function SalahArticle({pn,finish,close}){
  const speak=t=>{haptic.tap();Speech.speak(t,{language:'ar-SA',rate:.7})};
  const switchTo=p=>{if(p===name)return;haptic.select();setName(p);setAllFatiha(false);tops.current={};setCur(null);sv.current&&sv.current.scrollTo({y:0,animated:false})};
  const Say=p=><SalahSay c={c} speak={speak} {...p}/>;
+ // Recitation: tap a verse to hear it, or play the whole surah; the verse being recited is highlighted.
+ const player=useAudioPlayer(null),pstat=useAudioPlayerStatus(player),[verse,setVerse]=useState(null),chain=useRef(false);
+ const playVerse=(i,all)=>{haptic.tap();Speech.stop();setAudioModeAsync({playsInSilentMode:true}).catch(()=>{});chain.current=all;setVerse(i);if(all||i>2)setAllFatiha(true);player.replace({uri:HUSARY(i+1)});player.play()};
+ const stopVerse=()=>{chain.current=false;player.pause();setVerse(null)};
+ useEffect(()=>{if(!pstat.didJustFinish||verse==null)return;if(chain.current&&verse<FATIHA.length-1)playVerse(verse+1,true);else setVerse(null)},[pstat.didJustFinish]);
  const Kicker=({children,style})=><T style={[{fontSize:11,fontWeight:'600',letterSpacing:2,color:c.accent},style]}>{children}</T>;
  const Body=({children,style})=><T style={[{fontSize:17,lineHeight:27,color:c.mut,marginTop:8},style]}>{children}</T>;
  const Photo=({src,label,w,h,side})=>{const o=10,left=side==='left';
@@ -1784,7 +1792,7 @@ function SalahArticle({pn,finish,close}){
     </View>
    </View>)}
   </View>};
- const fat=allFatiha?FATIHA:FATIHA.slice(0,2);
+ const fat=allFatiha?FATIHA:FATIHA.slice(0,3);
  const later=Array.from({length:n-1},(_,k)=>k+2);
  const afterRak=r=>r===n?'Stay sitting for the final sitting below.':r===2&&n>2?'Stay sitting for a short tashahhud, then stand for unit 3.':`Stand up for unit ${r+1}.`;
  const words=['Two','Three','Four'][n-2];
@@ -1829,18 +1837,31 @@ function SalahArticle({pn,finish,close}){
     <Step i={1} img={0} title="Raise your hands" side="right"><Body>Lift your hands to your ears or shoulders to start the prayer.</Body><Say {...st[0]}/></Step>
     <Step i={2} img={2} title="Stand and recite" side="left">
      <Body>{S.opening}</Body>
-     <View style={{marginTop:18,borderRadius:20,backgroundColor:c.tint,overflow:'hidden'}}>
-      <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:18,paddingTop:16,paddingBottom:4}}><T style={{fontSize:10,fontWeight:'700',letterSpacing:1.6,color:c.mut}}>AL-FĀTIḤAH · 7 VERSES</T><T style={{fontSize:12,color:c.mut}}>Tap a verse to listen</T></View>
-      {fat.map((v,k)=><Pressable key={k} accessibilityRole="button" accessibilityLabel={`Hear verse ${k+1}`} onPress={()=>speak(v.ar)} style={{flexDirection:'row',gap:12,paddingHorizontal:18,paddingVertical:14,borderTopWidth:k?1:0,borderColor:c.line}}>
-       <T serif style={{width:18,fontSize:14,color:c.accent,paddingTop:3}}>{k+1}</T>
+     <View style={{marginTop:24,borderRadius:24,borderWidth:1,borderColor:c.line,overflow:'hidden'}}>
+      {/* Header: title, reciter, play the whole surah */}
+      <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:20,paddingVertical:20,backgroundColor:c.tint}}>
        <View style={{flex:1}}>
-        <T style={{fontSize:18,lineHeight:27,fontWeight:'500',color:c.ink}}>{v.tr}</T>
-        <T style={{fontFamily:ARABIC_FONT,fontSize:20,lineHeight:36,color:c.accent,textAlign:'right',writingDirection:'rtl',marginTop:4}}>{v.ar}</T>
-        <T style={{fontSize:13,lineHeight:19,color:c.mut,marginTop:2}}>{v.en}</T>
+        <T style={{fontSize:10,fontWeight:'700',letterSpacing:1.8,color:c.accent}}>THE OPENING</T>
+        <T serif style={{fontSize:26,lineHeight:32,color:c.ink,marginTop:4}}>Al-Fātiḥah</T>
+        <T style={{fontSize:12,lineHeight:17,color:c.mut,marginTop:4}}>Recited by Shaykh Maḥmūd Khalīl al-Ḥuṣarī</T>
        </View>
-      </Pressable>)}
-      <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setAllFatiha(v=>!v)}} style={{paddingVertical:14,alignItems:'center',borderTopWidth:1,borderColor:c.line,flexDirection:'row',justifyContent:'center',gap:6}}>
-       <T style={{fontSize:13,fontWeight:'600',color:c.accent}}>{allFatiha?'Show less':'Show all 7 verses'}</T><Ic n={allFatiha?'chevron-up':'chevron-down'} s={14} c={c.accent}/>
+       <Pressable accessibilityRole="button" accessibilityLabel={verse!=null&&chain.current?'Stop recitation':'Play Al-Fātiḥah'} onPress={()=>verse!=null&&chain.current?stopVerse():playVerse(0,true)} style={{width:56,height:56,borderRadius:28,backgroundColor:c.accent,alignItems:'center',justifyContent:'center'}}>
+        <Ic n={verse!=null&&chain.current?'pause':'play'} s={22} c={c.bg}/>
+       </Pressable>
+      </View>
+      {/* Verses */}
+      {fat.map((v,k)=>{const on=verse===k;return<Pressable key={k} accessibilityRole="button" accessibilityLabel={on?`Stop verse ${k+1}`:`Hear verse ${k+1}`} onPress={()=>on?stopVerse():playVerse(k,false)} style={{flexDirection:'row',gap:14,paddingHorizontal:20,paddingVertical:20,borderTopWidth:1,borderColor:c.line,backgroundColor:on?c.tint:'transparent'}}>
+       <View style={{width:30,height:30,borderRadius:15,borderWidth:1,borderColor:on?c.accent:c.line,backgroundColor:on?c.accent:'transparent',alignItems:'center',justifyContent:'center',marginTop:2}}>
+        {on?<Ic n="volume-medium" s={14} c={c.bg}/>:<T serif style={{fontSize:13,color:c.accent}}>{k+1}</T>}
+       </View>
+       <View style={{flex:1}}>
+        <T style={{fontSize:18,lineHeight:28,fontWeight:'500',color:c.ink}}>{v.tr}</T>
+        <T style={{fontFamily:ARABIC_FONT,fontSize:22,lineHeight:40,color:c.accent,textAlign:'right',writingDirection:'rtl',marginTop:8}}>{v.ar}</T>
+        <T style={{fontSize:14,lineHeight:21,color:c.mut,marginTop:6}}>{v.en}</T>
+       </View>
+      </Pressable>})}
+      <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setAllFatiha(v=>!v)}} style={{paddingVertical:16,alignItems:'center',borderTopWidth:1,borderColor:c.line,flexDirection:'row',justifyContent:'center',gap:6}}>
+       <T style={{fontSize:13,fontWeight:'600',color:c.accent}}>{allFatiha?'Show fewer verses':`Show all ${FATIHA.length} verses`}</T><Ic n={allFatiha?'chevron-up':'chevron-down'} s={14} c={c.accent}/>
       </Pressable>
      </View>
      <Body style={{marginTop:16}}>Then say <T style={{fontStyle:'italic',color:c.accent}}>Āmīn</T>, and {S.surah.charAt(0).toLowerCase()+S.surah.slice(1)}</Body>
