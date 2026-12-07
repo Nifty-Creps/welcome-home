@@ -1366,14 +1366,20 @@ function DuaSheet({open,close}){
    <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
    <ScrollView contentContainerStyle={{paddingTop:ins.top+10,paddingHorizontal:18,paddingBottom:ins.bottom+40,width:'100%',maxWidth:600,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
     <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={()=>{Speech.stop();close()}} hitSlop={8} style={{width:42,height:42,borderRadius:21,alignItems:'center',justifyContent:'center',backgroundColor:P.card}}><Ic n="close" s={20}/></Pressable>
-    {feeling?<View style={{marginTop:14,borderRadius:24,backgroundColor:item.bg,padding:22,overflow:'hidden'}}>
+    {feeling&&<View style={{marginTop:14,borderRadius:24,backgroundColor:item.bg,padding:22,overflow:'hidden'}}>
      <View pointerEvents="none" style={{position:'absolute',right:-30,top:-30,width:150,height:150,borderRadius:75,backgroundColor:'rgba(255,255,255,.22)'}}/>
      <View pointerEvents="none" style={{position:'absolute',right:34,top:30}}><Ionicons name={item.icon} size={34} color={item.ink} style={{opacity:.55}}/></View>
      <T keep style={{fontSize:14,fontWeight:'600',color:item.ink,opacity:.75}}>I’m feeling</T>
      <T keep style={{fontSize:30,lineHeight:36,fontWeight:'700',color:item.ink,marginTop:2}}>{item.label.toLowerCase()}</T>
      <T keep serif style={{fontSize:16,lineHeight:24,color:item.ink,marginTop:12,paddingRight:10}}>{item.word}</T>
-    </View>
-    :<View style={{marginTop:14}}>
+    </View>}
+    {feeling&&item.support&&<View style={{marginTop:14,borderRadius:20,backgroundColor:P.card,padding:18,borderLeftWidth:4,borderLeftColor:'#C2553A'}}>
+     <T style={{fontSize:16,fontWeight:'700'}}>You don’t have to carry this alone</T>
+     <T style={{fontSize:15,lineHeight:22,marginTop:6}}>If you’re thinking about ending your life or hurting yourself, please talk to someone now. In the UK you can call Samaritans free, any time, on 116 123. In an emergency, call 999.</T>
+     <Pressable accessibilityRole="button" accessibilityLabel="Call Samaritans on 116 123" onPress={()=>Linking.openURL('tel:116123').catch(()=>{})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:44,paddingHorizontal:16,borderRadius:99,backgroundColor:'#C2553A'}}><Ic n="call" s={16} c="#fff"/><T keep style={{fontSize:15,fontWeight:'700',color:'#fff'}}>Call 116 123</T></Pressable>
+     <M style={{fontSize:13,lineHeight:19,marginTop:10}}>Speaking to your GP, a counsellor or a trusted imam is a strength, not a lack of faith.</M>
+    </View>}
+    {feeling?null:<View style={{marginTop:14}}>
      <T style={{fontSize:30,lineHeight:36,fontWeight:'700'}}>{item.title}</T>
      <M style={{fontSize:15,marginTop:2}}>{item.sub}{kind==='saved'?'':` · ${list.length} duas`}</M>
     </View>}
@@ -1396,7 +1402,7 @@ function FeelingCard({f,onPress}){
 
 function Duas(){
  const{P,s,now}=useContext(Ctx),[sheet,setSheet]=useState(null),[more,setMore]=useState(false),r=routineForNow(new Date(now));
- const saved=(s.savedDuas||[]).filter(id=>duaById(id)),feelings=more?FEELINGS:FEELINGS.slice(0,6);
+ const saved=(s.savedDuas||[]).filter(id=>duaById(id));
  const nowBg=P.isDark?'#2E2A26':'#2F2B28';
  return<View>
   <T style={{fontSize:28,lineHeight:34,fontWeight:'700'}}>Duas</T>
@@ -1414,7 +1420,11 @@ function Duas(){
 
   <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>How are you feeling?</T>
   <M style={{fontSize:14,marginTop:2,marginBottom:4}}>Tap a feeling for duas that fit it.</M>
-  {feelings.map(f=><FeelingCard key={f.id} f={f} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}}/>)}
+  {FEELINGS.slice(0,6).map(f=><FeelingCard key={f.id} f={f} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}}/>)}
+  {more&&<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10}}>{FEELINGS.slice(6).map(f=><Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`I’m feeling ${f.label}. ${f.line}`} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}} style={({pressed})=>({width:'48.5%',height:64,borderRadius:14,backgroundColor:f.bg,overflow:'hidden',flexDirection:'row',alignItems:'center',paddingHorizontal:14,gap:8,transform:[{scale:pressed?.97:1}]})}>
+   <View pointerEvents="none" style={{position:'absolute',right:-22,top:-22,width:70,height:70,borderRadius:35,backgroundColor:'rgba(255,255,255,.22)'}}/>
+   <T keep numberOfLines={1} style={{flex:1,fontSize:15,fontWeight:'700',color:f.ink}}>{f.label}</T><Ionicons name={f.icon} size={20} color={f.ink} style={{opacity:.55}}/>
+  </Pressable>)}</View>}
   <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setMore(!more)}} style={{marginTop:10,minHeight:46,borderRadius:16,backgroundColor:P.card,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6}}><T style={{fontSize:14,fontWeight:'600'}}>{more?'Fewer feelings':`More feelings · ${FEELINGS.length-6}`}</T><Ic n={more?'chevron-up':'chevron-down'} s={16} c={P.mut}/></Pressable>
 
   <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Every day</T>
