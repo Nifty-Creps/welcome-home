@@ -39,10 +39,11 @@ const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slic
 /* Flat tabs: no photo and no glass. A plain warm page with soft solid cards, like a quiet reading room. */
 const FLAT_TABS=['learn'];
 const FLATP={
- light:{isDark:false,glass:true,flat:true,bg:'#FBF7F2',shade:'#FBF7F2',card:'rgba(255,255,255,.58)',edge:'rgba(255,255,255,.9)',soft:'rgba(43,39,36,.05)',line:'rgba(43,39,36,.08)',ink:'#2B2724',mut:'#716861',clay:'#B4532F',dk:'#2B2724',dkt:'#fff',tab:'rgba(251,247,242,.8)',seg:'rgba(255,255,255,.5)',segOn:'#FFFFFF',
-  glow:['#F6C9A8','#C9DCC4','#D9CCE8']},
- dark:{isDark:true,glass:true,flat:true,bg:'#171513',shade:'#171513',card:'rgba(255,255,255,.06)',edge:'rgba(255,255,255,.09)',soft:'rgba(255,255,255,.07)',line:'rgba(255,255,255,.07)',ink:'#F5EFE8',mut:'rgba(245,239,232,.68)',clay:'#E8946A',dk:'#F5EFE8',dkt:'#171513',tab:'rgba(23,21,19,.8)',seg:'rgba(255,255,255,.06)',segOn:'rgba(255,255,255,.14)',
-  glow:['#7A4A30','#34503F','#4B3F66']}};
+ /* Same family as the photo tabs: misty lake teal, dusk violet and forest, with Learn's amber accent. */
+ light:{isDark:false,glass:true,flat:true,bg:'#EEF2EF',shade:'#EEF2EF',card:'rgba(255,255,255,.62)',edge:'rgba(255,255,255,.92)',soft:'rgba(24,35,31,.05)',line:'rgba(24,35,31,.09)',ink:'#18231F',mut:'rgba(24,35,31,.72)',clay:'#8A5716',dk:'#18231F',dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.5)',segOn:'#FFFFFF',
+  glow:['#BFD6D2','#D8CFE2','#E6D3BE']},
+ dark:{isDark:true,glass:true,flat:true,bg:'#111C1B',shade:'#111C1B',card:'rgba(255,255,255,.08)',edge:'rgba(255,255,255,.10)',soft:'rgba(255,255,255,.08)',line:'rgba(255,255,255,.08)',ink:'#FBF7F2',mut:'rgba(251,247,242,.75)',clay:'#D0963A',dk:'#FBF7F2',dkt:'#111C1B',tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)',segOn:'rgba(255,255,255,.14)',
+  glow:['#1F4447','#33284A','#3B2C1C']}};
 /* Frosted glass for cards on flat pages: a thin bright edge, a soft blur and a faint shadow. */
 const FG=P=>P.flat?{borderWidth:1,borderColor:P.edge,...GLASS,shadowColor:'#5A4630',shadowOpacity:P.isDark?0:.07,shadowRadius:18,shadowOffset:{width:0,height:8}}:null;
 /* Soft colour glows behind flat pages, so the glass has something gentle to blur. */
