@@ -40,5 +40,4 @@ For a browser preview, run `npm run web`.
 
 ## Still to connect
 - The welcome-pack form is a local placeholder; connect `Sheets` in App.js to a trusted order and payment backend before accepting orders.
-- Community events and classes are sample content in `Community()` and need a real feed.
 - For the App Store/Play Store, later run `eas build`. Expo Go is for testing.

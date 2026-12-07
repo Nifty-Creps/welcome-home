@@ -15,7 +15,8 @@ import Svg,{Circle,G as SG,Path,Text as SText,Defs,LinearGradient as SLinear,Rad
 import {Ionicons,MaterialCommunityIcons,Feather} from '@expo/vector-icons';
 import {times,pst,qibla,distKm,ORDER,RK,G,MODS,QUOTES,FATIHA,SALAWAT,WUDHU_ARTICLE,SALAH_ARTICLE,SALAH_VIDEO} from './lib/core';
 import {COURSE} from './lib/learning';
-import {STORIES,DUAS,ayahOfDay,duaForNow} from './lib/content';
+import {STORIES,AYAHS,ayahOfDay} from './lib/content';
+import {FEELINGS,ROUTINES,duaById,routineForNow} from './lib/duas';
 import {VIDEO_SHELVES,courseLessons,courseSections,ytThumb,ytWatch,ytEmbed,ytList} from './lib/videos';
 import {getCommunityQuestion,listCommunityQuestions,QUESTION_CATEGORIES,submitCommunityQuestion,supabaseConfigured} from './lib/communityQuestions';
 
@@ -28,19 +29,41 @@ const GLASS=Platform.OS==='web'?{backdropFilter:'blur(18px) saturate(140%)',Webk
 const DARK={bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322C',clay:'#B5533F',soft:'#33291F',dk:'#F2ECE6',dkt:'#1A1613'};
 /* ---------- Theme: each tab's photo sets the mood; light and dark share the same hues.
    shade = the colour the photo fades into, ink = text, accent = a warm complement to the shade
-   (apricot against lake teal, rose against dusk violet, amber against glacier blue, terracotta against forest green). */
+   (apricot against lake teal, rose against dusk violet, amber against misty forest, gold against desert sky). */
 const THEMES={
  home:{dark:{shade:'#0E2226',accent:'#D9744E'},light:{shade:'#EDF2F0',ink:'#12282B',accent:'#A8492B'}},
  prayer:{dark:{shade:'#211A2E',accent:'#D46F78'},light:{shade:'#F4EEF1',ink:'#2A2133',accent:'#A3424F'}},
- learn:{dark:{shade:'#121C21',accent:'#D0963A'},light:{shade:'#F3F0E8',ink:'#18231F',accent:'#8A5716'}},
- community:{dark:{shade:'#122019',accent:'#CF6A45'},light:{shade:'#EDF1EC',ink:'#17241C',accent:'#9C4428'}},
+ learn:{dark:{shade:'#141D1A',accent:'#D0963A'},light:{shade:'#F1F2EC',ink:'#18231F',accent:'#8A5716'}},
+ quran:{dark:{shade:'#13202A',accent:'#D9A75A'},light:{shade:'#F2EFE7',ink:'#16242B',accent:'#2F6150'}},
 };
 const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));return`rgba(${n[0]},${n[1]},${n[2]},${a})`};
-const makeP=(tab,mode)=>{const t=(THEMES[tab]||THEMES.home)[mode];
+/* Flat tabs: no photo and no glass. A plain warm page with soft solid cards, like a quiet reading room. */
+const FLAT_TABS=['learn'];
+const FLATP={
+ /* Same family as the photo tabs: misty lake teal, dusk violet and forest, with Learn's amber accent. */
+ light:{isDark:false,glass:true,flat:true,bg:'#EEF2EF',shade:'#EEF2EF',card:'rgba(255,255,255,.62)',edge:'rgba(255,255,255,.92)',soft:'rgba(24,35,31,.05)',line:'rgba(24,35,31,.09)',ink:'#18231F',mut:'rgba(24,35,31,.72)',clay:'#8A5716',dk:'#18231F',dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.5)',segOn:'#FFFFFF',
+  glow:['#BFD6D2','#D8CFE2','#E6D3BE']},
+ dark:{isDark:true,glass:true,flat:true,bg:'#111C1B',shade:'#111C1B',card:'rgba(255,255,255,.08)',edge:'rgba(255,255,255,.10)',soft:'rgba(255,255,255,.08)',line:'rgba(255,255,255,.08)',ink:'#FBF7F2',mut:'rgba(251,247,242,.75)',clay:'#D0963A',dk:'#FBF7F2',dkt:'#111C1B',tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)',segOn:'rgba(255,255,255,.14)',
+  glow:['#1F4447','#33284A','#3B2C1C']}};
+/* Frosted glass for cards on flat pages: a thin bright edge, a soft blur and a faint shadow. */
+const FG=P=>P.flat?{borderWidth:1,borderColor:P.edge,...GLASS,shadowColor:'#5A4630',shadowOpacity:P.isDark?0:.07,shadowRadius:18,shadowOffset:{width:0,height:8}}:null;
+/* Soft colour glows behind flat pages, so the glass has something gentle to blur. */
+function Glow(){
+ const{P}=useContext(Ctx),[a,b,c]=P.glow||[],o=P.isDark?.55:.9;
+ return<View pointerEvents="none" style={StyleSheet.absoluteFill}>
+  <Svg width="100%" height="100%" viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice">
+   <Defs>{[a,b,c].map((col,i)=><SRadial key={i} id={`glow${i}`} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor={col} stopOpacity={o}/><Stop offset="1" stopColor={col} stopOpacity="0"/></SRadial>)}</Defs>
+   <Circle cx="12" cy="22" r="48" fill="url(#glow0)"/>
+   <Circle cx="96" cy="78" r="46" fill="url(#glow1)"/>
+   <Circle cx="10" cy="150" r="50" fill="url(#glow2)"/>
+  </Svg>
+ </View>
+}
+const makeP=(tab,mode)=>{if(FLAT_TABS.includes(tab))return FLATP[mode];const t=(THEMES[tab]||THEMES.home)[mode];
  if(mode==='dark')return{isDark:true,glass:true,bg:t.shade,shade:t.shade,card:'rgba(255,255,255,.10)',line:'rgba(255,255,255,.15)',soft:'rgba(255,255,255,.11)',ink:'#FBF7F2',mut:'rgba(251,247,242,.8)',clay:t.accent,dk:'#FBF7F2',dkt:t.shade,tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)'};
  return{isDark:false,glass:true,bg:t.shade,shade:t.shade,card:'rgba(255,255,255,.66)',line:rgba(t.ink,.10),soft:rgba(t.ink,.06),ink:t.ink,mut:rgba(t.ink,.78),clay:t.accent,dk:t.ink,dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.55)'}};
 const SERIF=Platform.select({ios:'Georgia',android:'serif',web:'Georgia',default:'serif'});
-const DEF={name:'',first:Date.now(),done:[],prog:{},rsvp:{},prayed:{},rem:false,loc:{lat:51.5074,lng:-0.1278,name:'London'},order:null,asked:[],quranVerse:0,quranBookmarks:[],quranAyahSaved:false,quranTafseerProgress:1,days:[],fatihaProg:0,lessons:{}};
+const DEF={name:'',first:Date.now(),done:[],prog:{},prayed:{},rem:false,loc:{lat:51.5074,lng:-0.1278,name:'London'},order:null,asked:[],quranVerse:0,quranBookmarks:[],quranAyahSaved:false,quranTafseerProgress:1,days:[],fatihaProg:0,lessons:{}};
 const SALAH_IMAGES=[
  require('./assets/prayer-takbir-start.jpg'),
  require('./assets/prayer-qiyam-folded.jpg'),
@@ -124,7 +147,7 @@ const Pressable=React.forwardRef(({style,noScale,onPressIn,onPressOut,...p},ref)
   onPressIn={e=>{live&&setDown(true);onPressIn&&onPressIn(e)}} onPressOut={e=>{setDown(false);onPressOut&&onPressOut(e)}}
   style={{...b,transform:tf,transitionProperty:'transform',transitionDuration:'120ms',transitionTimingFunction:EASE_OUT}}/>});
 const Ic=({n,s=22,c})=>{const{P}=useContext(Ctx),g=useContext(GlassCtx);return<Ionicons name={n} size={s} color={g?lift(c||P.ink):(c||P.ink)} accessible={false} importantForAccessibility="no" aria-hidden/>};
-const Card=({style,...p})=>{const{P}=useContext(Ctx);return<View {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:24,padding:16,marginTop:12},P.glass&&GLASS,style]}/>};
+const Card=({style,...p})=>{const{P}=useContext(Ctx);return<View {...p} style={[{backgroundColor:P.card,borderColor:P.line,borderWidth:1,borderRadius:24,padding:16,marginTop:12},P.glass&&GLASS,FG(P),style]}/>};
 const Btn=({label,onPress,dark,style,disabled})=>{const{P}=useContext(Ctx);return<Pressable accessibilityRole="button" accessibilityState={{disabled}} disabled={disabled} onPress={onPress} style={[{backgroundColor:dark?P.dk:P.clay,borderRadius:99,paddingVertical:14,paddingHorizontal:18,minHeight:52,justifyContent:'center',alignItems:'center',opacity:disabled?0.6:1},style]}><T style={{color:dark?P.dkt:'#fff',fontWeight:'600',fontSize:15}}>{label}</T></Pressable>};
 const Round=({n,onPress,dim,s=44})=>{const{P}=useContext(Ctx);return<Pressable onPress={onPress} style={{width:s,height:s,borderRadius:s/2,borderWidth:1,borderColor:P.line,backgroundColor:P.card,alignItems:'center',justifyContent:'center',opacity:dim?.4:1}}><Ic n={n} s={18}/></Pressable>};
 const Chip=({label,on,onPress})=>{const{P}=useContext(Ctx);return<Pressable onPress={onPress} style={{paddingVertical:9,paddingHorizontal:16,minHeight:40,justifyContent:'center',borderRadius:99,borderWidth:1,borderColor:on?P.clay:P.line,backgroundColor:on?P.clay:P.card,marginRight:8}}><T style={{color:on?'#fff':P.ink}}>{label}</T></Pressable>};
@@ -176,34 +199,37 @@ const RIDGES={
  home:[[[40,120,1.1],[150,85,.9],[270,130,1.2],[370,95,1]],[[0,70,.7],[120,95,.8],[230,60,.6],[340,90,.8]]],
  prayer:[[[70,110,1],[200,140,1.3],[330,100,1]],[[20,80,.7],[150,60,.6],[280,95,.8],[400,70,.7]]],
  learn:[[[30,90,.9],[130,145,1.4],[250,100,1],[360,125,1.2]],[[80,70,.7],[200,90,.8],[320,65,.6]]],
- community:[[[60,95,.9],[180,120,1.1],[310,105,1]],[[0,60,.6],[110,80,.7],[240,70,.6],[370,85,.7]]],
+ quran:[[[60,95,.9],[180,120,1.1],[310,105,1]],[[0,60,.6],[110,80,.7],[240,70,.6],[370,85,.7]]],
 };
 const ridgePath=(peaks,base,W=400,H=300)=>{let d=`M0 ${H} L0 ${base}`;for(let x=0;x<=W;x+=8){let h=0;for(const[c,ht,sl]of peaks)h=Math.max(h,ht-Math.abs(x-c)*sl);h+=Math.sin(x*.21+base)*2.4+Math.sin(x*.07+1)*3.2+Math.sin(x*.53+base*.3)*1.1;d+=` L${x} ${(base-Math.max(0,h)).toFixed(1)}`}return d+` L${W} ${H} Z`};
 const STARS=Array.from({length:34},(_,i)=>[(i*97)%400,(i*53)%150+6,((i*31)%10)/10]);
 /* Full-screen backdrop: the tab's photo fills the screen under a shade tinted to the photo,
    drifts very slowly, moves at a quarter of scroll speed and darkens as you read down. */
-const SHADE={home:'#0E2226',prayer:'#211A2E',learn:'#14222B',community:'#122019'};
+/* Tabs with long lists: the photo stays in the header and the page below is a plain, quiet colour. */
+const CALM_TABS=[];
+const SHADE={home:'#0E2226',prayer:'#211A2E',learn:'#141D1A',quran:'#13202A'};
 function Backdrop({tab,sy}){
- const{P}=useContext(Ctx),reduced=useReducedMotion(),photo=SCENE_PHOTOS[tab]||SCENE_PHOTOS.home,shade=P.shade,dk=P.isDark;
+ const{P}=useContext(Ctx),reduced=useReducedMotion(),photo=SCENE_PHOTOS[tab]||SCENE_PHOTOS.home,shade=P.shade,dk=P.isDark,calm=CALM_TABS.includes(tab);
  const move=useAnimatedStyle(()=>({transform:[{translateY:reduced?0:-Math.min(Math.max(sy.value,0),600)*.25}]}));
- const deepen=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[0,320],[0,.55],Extrapolation.CLAMP)}));
+ const deepen=useAnimatedStyle(()=>({opacity:interpolate(sy.value,[0,320],[0,calm?.9:.55],Extrapolation.CLAMP)}));
  return<View pointerEvents="none" style={{...StyleSheet.absoluteFillObject,backgroundColor:shade,overflow:'hidden'}}>
   <A.View style={[{position:'absolute',left:0,right:0,top:0,height:'78%'},move]}>
    <A.Image key={tab} source={photo} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%',...(reduced?{animationName:fadeKF,animationDuration:'240ms',animationFillMode:'both'}:{animationName:{from:{transform:[{scale:1.04}]},to:{transform:[{scale:1.12}]}},animationDuration:'38s',animationTimingFunction:'ease-in-out',animationIterationCount:'infinite',animationDirection:'alternate',animationFillMode:'both'})}}/>
   </A.View>
   <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none" style={{position:'absolute'}}>
-   <Defs><SLinear id={`shade-${tab}-${dk?'d':'l'}`} x1="0" y1="0" x2="0" y2="1">
+   <Defs><SLinear id={`shade-${tab}-${dk?'d':'l'}${calm?'c':''}`} x1="0" y1="0" x2="0" y2="1">
     <Stop offset="0" stopColor={dk?'#000':shade} stopOpacity={dk?.3:.1}/><Stop offset=".12" stopColor={shade} stopOpacity=".04"/>
-    <Stop offset=".2" stopColor={shade} stopOpacity=".1"/><Stop offset=".3" stopColor={shade} stopOpacity={dk?.5:.6}/><Stop offset=".44" stopColor={shade} stopOpacity={dk?.84:.9}/><Stop offset=".64" stopColor={shade} stopOpacity=".97"/><Stop offset="1" stopColor={shade} stopOpacity="1"/>
+    {calm?<><Stop offset=".18" stopColor={shade} stopOpacity=".08"/><Stop offset=".28" stopColor={shade} stopOpacity={dk?.6:.7}/><Stop offset=".38" stopColor={shade} stopOpacity=".96"/><Stop offset=".46" stopColor={shade} stopOpacity="1"/></>
+    :<><Stop offset=".2" stopColor={shade} stopOpacity=".1"/><Stop offset=".3" stopColor={shade} stopOpacity={dk?.5:.6}/><Stop offset=".44" stopColor={shade} stopOpacity={dk?.84:.9}/><Stop offset=".64" stopColor={shade} stopOpacity=".97"/></>}<Stop offset="1" stopColor={shade} stopOpacity="1"/>
    </SLinear></Defs>
-   <Rect x="0" y="0" width="10" height="100" fill={`url(#shade-${tab}-${dk?'d':'l'})`}/>
+   <Rect x="0" y="0" width="10" height="100" fill={`url(#shade-${tab}-${dk?'d':'l'}${calm?'c':''})`}/>
   </Svg>
   <A.View style={[{...StyleSheet.absoluteFillObject,backgroundColor:shade},deepen]}/>
  </View>
 }
 
 /* Photo scenes per tab (filled in when photos are added). Night uses its own photo when there is one. */
-const SCENE_PHOTOS={home:require('./assets/scene-home.jpg'),prayer:require('./assets/scene-prayer.jpg'),learn:require('./assets/scene-learn.jpg'),community:require('./assets/scene-community.jpg')};
+const SCENE_PHOTOS={home:require('./assets/scene-home.jpg'),prayer:require('./assets/scene-prayer.jpg'),learn:require('./assets/scene-learn-mist.jpg'),quran:require('./assets/scene-quran.jpg')};
 function Scene({tab,height}){
  const{P,s,now}=useContext(Ctx),phase=skyPhase(s.loc,new Date(now)),ph=SKY[phase],r=RIDGES[tab]||RIDGES.home,H=300;
  const photo=(ph.dark&&phase==='night'&&SCENE_PHOTOS.night)||SCENE_PHOTOS[tab];
@@ -260,13 +286,13 @@ function App(){
  const gs=d=>{const g=G[guide.id],n=guide.i+d;if(n<0)return;if(n>=g.steps.length||d===Infinity){const first=!s.done.includes(guide.id);up(o=>({done:o.done.includes(guide.id)?o.done:[...o.done,guide.id],prog:{...o.prog,[guide.id]:g.steps.length},days:withToday(o.days)}));setGuide(null);const gl=FLAT.find(l=>l.guide===guide.id);if(first&&gl)setCelebrate({title:gl.title,color:gl.unit.color,edge:gl.unit.edge});return}
   if(d>0)up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,guide.i+1)},days:withToday(o.days)}));setGuide({...guide,i:n})};
  const jumpGuide=index=>{if(!guide)return;up(o=>({prog:{...o.prog,[guide.id]:Math.max(o.prog[guide.id]||0,index)}}));setGuide({...guide,i:index})};
- const V={home:Home,prayer:Prayer,learn:Learn,community:Community}[tab]||Home;
- const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['community','Community']];const askOpen=tab==='learn'&&learnView==='questions';
+ const V={home:Home,prayer:Prayer,learn:Learn,quran:Quran}[tab]||Home;
+ const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['quran','Quran']];const askOpen=tab==='learn'&&learnView==='questions';
  return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark?'light-content':'dark-content'}/>
-  <Backdrop tab={tab} sy={sy}/>
-  <A.ScrollView key={tab} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+Math.round(Math.min(250,Math.max(150,winH*.3)))}}><GlassCtx.Provider value={P.isDark}><V/></GlassCtx.Provider></View></A.ScrollView>
+  {P.flat?<Glow/>:<Backdrop tab={tab} sy={sy}/>}
+  <A.ScrollView key={tab} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:P.flat?ins.top+14:ins.top+Math.round(Math.min(250,Math.max(150,winH*.3)))}}><GlassCtx.Provider value={P.isDark&&!P.flat}><V/></GlassCtx.Provider></View></A.ScrollView>
   <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,backgroundColor:P.tab,...GLASS}}>
-   {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':t[0]==='learn'?'book-open':'users';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<MosqueIcon size={22} color={color}/>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
+   {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':'book-open';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<MosqueIcon size={22} color={color}/>:t[0]==='quran'?<QuranIcon size={22} color={color}/>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
   {askOpen&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
   <GuideView guide={guide} gs={gs} jump={jumpGuide} close={()=>setGuide(null)}/>
   <Sheets sheet={sheet} close={()=>setSheet(null)}/>
@@ -284,6 +310,16 @@ function MosqueIcon({size=22,color}){
   <Path d="M4.5 21v-8.5h15V21"/>
   <Path d="M2.5 21h19"/>
   <Path d="M9.5 21v-3.5a2.5 2.5 0 0 1 5 0V21"/>
+ </Svg></View>
+}
+
+/* Quran tab icon: an open mushaf resting on a rahl (folding stand), drawn in the same Feather style. */
+function QuranIcon({size=22,color}){
+ return<View style={{width:size,height:size+2,alignItems:'center',justifyContent:'center'}}><Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+  <Path d="M12 6.5C10 5 7.3 4.5 3.5 4.8v8.4c3.8-.3 6.5.3 8.5 1.8 2-1.5 4.7-2.1 8.5-1.8V4.8C16.7 4.5 14 5 12 6.5z"/>
+  <Path d="M12 6.5V15"/>
+  <Path d="M7 21l10-5.5"/>
+  <Path d="M17 21L7 15.5"/>
  </Svg></View>
 }
 
@@ -419,8 +455,7 @@ const LEARN_TOPICS=[
  ['wills-and-inheritance','Wills and inheritance','Muslim wills, inheritance, and Canadian law.'],
  ['thinking-about-islam','Thinking about Islam?','A gentle first look at Islam and what saying the Shahada involves.']
 ];
-// Each unit on the path. Guide units open the full-screen lesson; the Fātiḥah unit opens the Quran reader at that verse.
-const PATH_OFFSETS=[0,52,76,52,0,-52,-76,-52];
+// Each unit on the path. Guide units open the full-screen lesson; reading units open the lesson player.
 const OK_GREEN='#3E7B3A',OK_EDGE='#2B5828',NO_RED='#B5482F',NO_EDGE='#86331F';
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const withToday=days=>{const k=dayKey(new Date()),list=days||[];return list.includes(k)?list:[...list,k].slice(-120)};
@@ -443,9 +478,9 @@ function Star8({size=24,color,opacity=1}){
 
 function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
- const items=[['path','Path','map-outline'],['quran','Quran','book-outline'],['duas','Duas','hand-left-outline'],['watch','Watch','play-circle-outline'],['questions','Ask','chatbubbles-outline']];
- return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.seg,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS]}>
-  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
+ const items=[['path','Path','map-outline'],['duas','Duas','hand-left-outline'],['watch','Watch','play-circle-outline'],['questions','Ask','chatbubbles-outline']];
+ return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.seg,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS,P.flat&&{borderWidth:1,borderColor:P.edge}]}>
+  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?(P.segOn||P.card):'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
    <T numberOfLines={1} style={{fontSize:14,fontWeight:on?'600':'500',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
  </View>
@@ -602,8 +637,9 @@ function CourseView({open,close}){
 function Learn(){
  const{learnView}=useContext(Ctx);
  return<View style={{paddingTop:4}}>
+  <T style={{fontSize:17,fontWeight:'700',textAlign:'center',marginBottom:16}}>Learn</T>
   <LearnSegments/>
-  {learnView==='quran'?<Quran/>:learnView==='duas'?<Duas/>:learnView==='watch'?<Watch/>:learnView==='questions'?<Questions embedded/>:<LearnPath/>}
+  {learnView==='duas'?<Duas/>:learnView==='watch'?<Watch/>:learnView==='questions'?<Questions embedded/>:<LearnPath/>}
  </View>
 }
 
@@ -624,6 +660,13 @@ function Chunky({color,edge,onPress,disabled,style,children,label,radius=18}){
   style={({pressed})=>[{backgroundColor:color,borderRadius:radius,borderBottomWidth:pressed?1:5,borderColor:edge,marginTop:pressed?4:0,marginBottom:pressed?0:0,alignItems:'center',justifyContent:'center',opacity:disabled?.45:1},style]}>{children}</Pressable>
 }
 
+/* A unit's own photo, used as clean artwork: always on its own, never with words on top. */
+function UnitPhoto({unit}){
+ return unit&&unit.image?<Image source={unit.image} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%'}}/>
+ :<View style={{flex:1,backgroundColor:unit?unit.color:'#888',alignItems:'center',justifyContent:'center'}}><Star8 size={36} color="#fff" opacity={.8}/></View>
+}
+
+const PATH_OFFSETS=[0,52,76,52,0,-52,-76,-52];
 function PathNode({state,icon,title,offset,bubble,unit,onPress,guide}){
  const{P}=useContext(Ctx),reduced=useReducedMotion(),current=state==='current',locked=state==='locked',done=state==='done';
  const size=current?76:64;
@@ -644,59 +687,53 @@ function PathNode({state,icon,title,offset,bubble,unit,onPress,guide}){
  </View>
 }
 
-function UnitBanner({unit,index,doneCount}){
- const total=unit.lessons.length;
- return<View style={{borderRadius:24,overflow:'hidden',backgroundColor:unit.color}}>
-  <Image source={unit.image} accessible={false} resizeMode="cover" style={{position:'absolute',width:'100%',height:'100%'}}/>
-  <View pointerEvents="none" style={{position:'absolute',left:0,right:0,top:0,bottom:0,backgroundColor:unit.edge,opacity:.66}}/>
-  <View style={{padding:18,paddingTop:22}}>
-   <T style={{color:'#FFFFFFCC',fontSize:12,fontWeight:'700',letterSpacing:1.2,textTransform:'uppercase'}}>Unit {index+1}</T>
-   <T serif style={{color:'#fff',fontSize:26,lineHeight:31,marginTop:4}}>{unit.title}</T>
-   <T style={{color:'#FFFFFFE0',fontSize:14,marginTop:2}}>{unit.sub}</T>
-   <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:14}}>
-    <View style={{flex:1,height:6,borderRadius:3,backgroundColor:'#FFFFFF38',overflow:'hidden'}}><View style={{width:`${doneCount/total*100}%`,height:6,borderRadius:3,backgroundColor:'#fff'}}/></View>
-    <T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>{doneCount}/{total}</T>
-   </View>
+function PathLessonRow({l,unit,s,next,onPress,first}){
+ const{P}=useContext(Ctx),fl=findLesson(l.id),d=lessonDone(fl,s),o=lessonOpen(fl,s),isNext=next&&next.id===l.id;
+ return<Pressable accessibilityRole="button" accessibilityState={{disabled:!o}} accessibilityLabel={`${l.title}${d?', done':isNext?', up next':!o?', locked':''}`} disabled={!o} onPress={onPress} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderTopWidth:first?0:1,borderColor:P.line}}>
+  <View style={{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:d||isNext?unit.color:P.soft}}>
+   <Ic n={d?'checkmark':isNext?'play':o?l.icon||'ellipse-outline':'lock-closed'} s={d?17:15} c={d||isNext?'#fff':P.mut}/>
   </View>
- </View>
+  <View style={{flex:1}}><T style={{fontSize:15,fontWeight:isNext?'700':'500',color:o?P.ink:P.mut}} numberOfLines={2}>{l.title}</T>{l.min?<M style={{fontSize:12,marginTop:1}}>{l.kind==='guide'?'Guide':'Lesson'} · {l.min} min</M>:null}</View>
+  {isNext&&<T style={{fontSize:12,fontWeight:'700',color:P.clay}}>UP NEXT</T>}
+ </Pressable>
 }
 
-/* One quiet row for a unit that is finished or not open yet */
-function UnitRow({unit,index,state,doneCount,onPress,last,expanded}){
- const{P}=useContext(Ctx),locked=state==='locked',total=unit.lessons.length;
- return<Pressable accessibilityRole="button" accessibilityState={{disabled:locked,expanded}} disabled={locked} onPress={onPress} style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:13,paddingHorizontal:14,borderBottomWidth:last?0:1,borderColor:P.line}}>
-  <View style={{width:40,height:40,borderRadius:13,alignItems:'center',justifyContent:'center',backgroundColor:locked?P.soft:unit.color}}>
-   {locked?<T style={{fontSize:15,fontWeight:'700',color:P.mut}}>{index+1}</T>:<Ic n="checkmark" s={20} c="#fff"/>}
-  </View>
-  <View style={{flex:1}}>
-   <T style={{fontSize:15,fontWeight:'600',color:locked?P.mut:P.ink}} numberOfLines={1}>{unit.title}</T>
-   <M style={{fontSize:13,marginTop:1}}>{locked?`${total} lessons`:`${doneCount} of ${total} done`}</M>
-  </View>
-  <Ic n={locked?'lock-closed-outline':expanded?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
- </Pressable>
+function UnitCard({x,s,next,open,onToggle,openLesson}){
+ const{P}=useContext(Ctx),reduced=useReducedMotion(),{u,ui,doneCount,state}=x,total=u.lessons.length,locked=state==='locked';
+ return<View style={{marginTop:14,borderRadius:24,backgroundColor:P.card,...FG(P),overflow:'hidden',opacity:locked?.72:1}}>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded:open,disabled:locked}} disabled={locked||!onToggle} onPress={()=>{haptic.select();onToggle&&onToggle()}} style={{flexDirection:'row',alignItems:'center',gap:16,padding:16,paddingLeft:20}}>
+   <View style={{flex:1}}>
+   <M style={{fontSize:12,fontWeight:'700',letterSpacing:.6}}>UNIT {ui+1}</M>
+   <T style={{fontSize:18,fontWeight:'700',marginTop:3}}>{u.title}</T>
+   <M style={{fontSize:14,lineHeight:20,marginTop:3}}>{u.sub}</M>
+   <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:10}}>
+    {locked?<><Ic n="lock-closed-outline" s={13} c={P.mut}/><M style={{fontSize:13}}>{total} lessons</M></>
+    :state==='done'?<><Ic n="checkmark-circle" s={15} c={u.color}/><M style={{fontSize:13,fontWeight:'600'}}>Complete</M></>
+    :<M style={{fontSize:13,fontWeight:'600'}}>{doneCount} of {total} lessons</M>}
+   </View>
+   </View>
+   <View style={{width:92,height:92,borderRadius:16,overflow:'hidden'}}><UnitPhoto unit={u}/></View>
+  </Pressable>
+  {open&&<A.View style={[{paddingHorizontal:20,paddingBottom:8},enter(reduced,220,6)]}>
+   {u.lessons.map((l,i)=><PathLessonRow key={l.id} l={l} unit={u} s={s} next={next} first={i===0} onPress={()=>openLesson(l.id)}/>)}
+  </A.View>}
+ </View>
 }
 
 function LearnPath(){
  const{P,s,now,openLesson}=useContext(Ctx),reduced=useReducedMotion();
- const[topicsOpen,setTopicsOpen]=useState(false),[openDone,setOpenDone]=useState(null);
+ const next=FLAT.find(l=>!lessonDone(l,s)&&lessonOpen(l,s));
+ const[topicsOpen,setTopicsOpen]=useState(false),[openUnit,setOpenUnit]=useState(null);
  const doneTotal=FLAT.filter(l=>lessonDone(l,s)).length;
  const streak=streakOf(s.days,now),learnedToday=(s.days||[]).includes(dayKey(new Date(now)));
- const next=FLAT.find(l=>!lessonDone(l,s)&&lessonOpen(l,s));
  const openTopic=slug=>Linking.openURL(`https://www.revertguide.com/en/topics${slug?`/${slug}`:''}`).catch(()=>Alert.alert('Unable to open topic','Please try again.'));
  const units=COURSE.map((u,ui)=>{const doneCount=u.lessons.filter(l=>lessonDone(l,s)).length,open=u.lessons.some(l=>lessonOpen(findLesson(l.id),s));return{u,ui,doneCount,state:doneCount===u.lessons.length?'done':open?'active':'locked'}});
- const done=units.filter(x=>x.state==='done'),active=units.filter(x=>x.state==='active'),locked=units.filter(x=>x.state==='locked');
- let offsetIndex=0;
- const nodes=(u)=><View style={{alignItems:'center',paddingTop:10,paddingBottom:6}}>
-  {u.lessons.map(l=>{
-   const fl=findLesson(l.id),d=lessonDone(fl,s),o=lessonOpen(fl,s),state=d?'done':o?'current':'locked',isNext=next&&next.id===l.id;
-   return<PathNode key={l.id} state={state==='current'&&!isNext?'open':state} icon={l.icon} title={l.title} offset={PATH_OFFSETS[offsetIndex++%PATH_OFFSETS.length]} bubble={isNext?'START':null} unit={u} guide={l.kind==='guide'} onPress={()=>openLesson(l.id)}/>
-  })}
- </View>;
  return<View>
-  <T serif style={{fontSize:32,lineHeight:38}}>Grow in faith</T>
+  <T style={{fontSize:28,lineHeight:34,fontWeight:'700'}}>{next?'Grow in faith':'You’ve finished the path'}</T>
   <M style={{fontSize:15,marginTop:2}}>{doneTotal} of {FLAT.length} lessons · no rush</M>
+  {!next&&<View style={{marginTop:12,borderRadius:22,backgroundColor:P.card,...FG(P),padding:20,flexDirection:'row',alignItems:'center',gap:14}}><Star8 size={34} color="#D98A1E"/><M style={{flex:1,fontSize:14,lineHeight:20}}>Open any unit below to revisit a lesson.</M></View>}
 
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:18,paddingVertical:12,paddingHorizontal:14,borderRadius:18,backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
     <Ic n={streak?'sunny':'sunny-outline'} s={18} c="#D98A1E"/>
     <T style={{fontSize:14,fontWeight:'600'}}>{streak?`${streak} ${streak===1?'day':'days'}`:learnedToday?'Today':'This week'}</T>
@@ -704,33 +741,19 @@ function LearnPath(){
    <WeekRhythm days={s.days} now={now}/>
   </View>
 
-  {done.length>0&&<Card style={{padding:0,marginTop:22,borderRadius:22,overflow:'hidden'}}>
-   {done.map((x,i)=><View key={x.u.id}>
-    <UnitRow unit={x.u} index={x.ui} state="done" doneCount={x.doneCount} expanded={openDone===x.u.id} last={i===done.length-1&&openDone!==x.u.id} onPress={()=>setOpenDone(openDone===x.u.id?null:x.u.id)}/>
-    {openDone===x.u.id&&<A.View style={enter(reduced,240,8)}>{nodes(x.u)}</A.View>}
-   </View>)}
-  </Card>}
+  {units.map(x=>x.state==='active'?<View key={x.u.id} style={{marginTop:14}}>
+   <UnitCard x={x} s={s} next={next} open={false} onToggle={null} openLesson={openLesson}/>
+   <View style={{alignItems:'center',paddingTop:14,paddingBottom:8}}>{x.u.lessons.map(l=>{const fl=findLesson(l.id),d=lessonDone(fl,s),o=lessonOpen(fl,s),isNext=next&&next.id===l.id,st=d?'done':o?(isNext?'current':'open'):'locked';
+    return<PathNode key={l.id} state={st} icon={l.icon} title={l.title} offset={PATH_OFFSETS[(x.ui*3+x.u.lessons.indexOf(l))%PATH_OFFSETS.length]} bubble={isNext?'START':null} unit={x.u} guide={l.kind==='guide'} onPress={()=>openLesson(l.id)}/>})}</View>
+  </View>
+  :<UnitCard key={x.u.id} x={x} s={s} next={next} open={openUnit===x.u.id} onToggle={()=>setOpenUnit(openUnit===x.u.id?null:x.u.id)} openLesson={openLesson}/>)}
 
-  {active.map(x=><View key={x.u.id} style={{marginTop:22}}>
-   <UnitBanner unit={x.u} index={x.ui} doneCount={x.doneCount}/>
-   {nodes(x.u)}
-  </View>)}
-
-  {!next&&<View style={{alignItems:'center',paddingVertical:28}}><Star8 size={40} color="#D98A1E"/><T serif style={{fontSize:22,marginTop:8}}>You’ve finished the path</T><M style={{fontSize:14,textAlign:'center',marginTop:4}}>Open any unit above to revisit a lesson.</M></View>}
-
-  {locked.length>0&&<>
-   <Label style={{marginTop:26,marginBottom:10}}>Coming up</Label>
-   <Card style={{padding:0,marginTop:0,borderRadius:22,overflow:'hidden'}}>
-    {locked.map((x,i)=><UnitRow key={x.u.id} unit={x.u} index={x.ui} state="locked" last={i===locked.length-1}/>)}
-   </Card>
-  </>}
-
-  <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:26,padding:14,borderRadius:22,backgroundColor:P.soft}}>
-   <View style={{width:40,height:40,borderRadius:13,backgroundColor:P.card,alignItems:'center',justifyContent:'center'}}><Ic n="library-outline" s={19} c={P.clay}/></View>
-   <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600'}}>Keep exploring</T><M style={{fontSize:13}}>{LEARN_TOPICS.length} guides from Revert Guide</M></View>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:32,padding:16,borderRadius:22,backgroundColor:P.card,...FG(P)}}>
+   <View style={{width:40,height:40,borderRadius:20,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n="library-outline" s={19} c={P.clay}/></View>
+   <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'700'}}>Keep exploring</T><M style={{fontSize:13}}>{LEARN_TOPICS.length} guides from Revert Guide</M></View>
    <Ic n={topicsOpen?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
   </Pressable>
-  {topicsOpen&&<A.View style={enter(reduced,220,6)}><Card style={{paddingVertical:0,paddingHorizontal:14,marginTop:10,borderRadius:22}}>
+  {topicsOpen&&<A.View style={enter(reduced,220,6)}><Card style={{paddingVertical:0,paddingHorizontal:16,marginTop:10,borderRadius:22,borderWidth:0}}>
    {LEARN_TOPICS.map(([slug,title,description],i)=><Pressable key={slug} accessibilityRole="link" onPress={()=>openTopic(slug)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:13,borderTopWidth:i?1:0,borderColor:P.line}}>
     <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'600'}}>{title}</T><M style={{fontSize:13,lineHeight:18,marginTop:2}}>{description}</M></View><Ic n="open-outline" s={16} c={P.mut}/>
    </Pressable>)}
@@ -740,21 +763,23 @@ function LearnPath(){
  </View>
 }
 
-
 /* ---------- Onboarding: six calm steps over the photo backdrops ---------- */
 const JOURNEY=[
- ['new','I just took my shahada','Welcome, truly. We’ll start with the very first steps, one at a time.'],
- ['year','Within the last year','We’ll help you build steady habits, without overwhelm.'],
- ['while','It’s been a while','Starting fresh is beautiful. Pick up wherever feels right.'],
- ['exploring','I’m still exploring Islam','Take your time. Learn at your own pace, with no pressure.'],
+ ['new','I just took my shahada','Welcome. We’ll start with the first steps.'],
+ ['year','Within the last year','Small, steady habits. No pressure.'],
+ ['while','Coming back after a while','Pick up wherever feels right.'],
+ ['exploring','Still exploring Islam','Take your time.'],
 ];
-const GOALS=[['pray','Learn to pray','moon-outline'],['basics','Understand the basics','sparkles-outline'],['quran','Read the Quran','book-outline'],['duas','Daily duas','hand-left-outline'],['people','Meet other reverts','people-outline']];
+const GOALS=[['pray','Learn to pray','moon-outline'],['basics','The basics','sparkles-outline'],['quran','Read the Quran','book-outline'],['duas','Daily duas','hand-left-outline']];
 const OB_STEPS=['welcome','name','journey','goals','reminders','ready'];
-const OB_PHOTO={welcome:'home',name:'home',journey:'learn',goals:'learn',reminders:'prayer',ready:'community'};
+const OB_PHOTO={welcome:'home',name:'home',journey:'learn',goals:'learn',reminders:'prayer',ready:'quran'};
+/* Onboarding glass: frosted cards over the photo, with a bright hairline edge. */
+const OB_EDGE=P=>P.isDark?'rgba(255,255,255,.14)':'rgba(255,255,255,.85)';
+const OB_GLASS=P=>({...(Platform.OS==='web'?{backdropFilter:'blur(22px) saturate(150%)',WebkitBackdropFilter:'blur(22px) saturate(150%)'}:null),shadowColor:'#2A2018',shadowOpacity:P.isDark?.25:.08,shadowRadius:20,shadowOffset:{width:0,height:8}});
 function OptionCard({label,icon,detail,on,onPress,multi}){
  const{P}=useContext(Ctx);
  return<Pressable accessibilityRole={multi?'checkbox':'radio'} accessibilityState={{checked:on}} onPress={onPress}
-  style={[{borderRadius:20,paddingVertical:15,paddingHorizontal:16,marginTop:10,backgroundColor:on?P.clay:P.card,borderWidth:1,borderColor:on?P.clay:P.line,transitionProperty:'backgroundColor',transitionDuration:'180ms'},!on&&GLASS]}>
+  style={[{borderRadius:20,paddingVertical:15,paddingHorizontal:16,marginTop:10,backgroundColor:on?tint(P.clay,.86):P.card,borderWidth:1,borderColor:on?'rgba(255,255,255,.35)':OB_EDGE(P),transitionProperty:'backgroundColor',transitionDuration:'180ms'},OB_GLASS(P)]}>
   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
    {icon&&<Ic n={icon} s={19} c={on?'#fff':P.ink}/>}
    <T style={{flex:1,fontSize:16,fontWeight:'600',color:on?'#fff':P.ink}}>{label}</T>
@@ -773,18 +798,18 @@ function Onboarding({open,finish}){
  const save=()=>up({name:name.trim()||s.name,journey,goals,rem,onboarded:true});
  const end=lesson=>{save();finish();if(lesson){const first=FLAT[0];if(first)setTimeout(()=>openLesson(first.id),250)}};
  const canNext=step==='journey'?!!journey:step==='goals'?goals.length>0:true;
- const focus=goals.map(g=>(GOALS.find(x=>x[0]===g)||[])[1]).filter(Boolean);
+ const focus=goals.map(g=>({pray:'prayer',basics:'the basics',quran:'the Quran',duas:'daily duas'})[g]).filter(Boolean);
  const q=(t,sub)=><><T serif style={{fontSize:30,lineHeight:36,textAlign:'center'}}>{t}</T>{sub&&<M style={{fontSize:15,lineHeight:21,textAlign:'center',marginTop:8,paddingHorizontal:10}}>{sub}</M>}</>;
  const dots=i>0&&i<OB_STEPS.length-1;
  return<Modal visible animationType="fade" onRequestClose={()=>i?go(-1):null}>
   <GlassCtx.Provider value={P.isDark}>
   <View style={{flex:1,backgroundColor:shade}}>
    <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>
-    <A.Image key={OB_PHOTO[step]} source={SCENE_PHOTOS[OB_PHOTO[step]]} accessible={false} resizeMode="cover" style={{position:'absolute',left:0,right:0,top:0,height:step==='welcome'?'100%':'62%',animationName:fadeKF,animationDuration:'420ms',animationTimingFunction:EASE_OUT,animationFillMode:'both'}}/>
+    <A.Image key={OB_PHOTO[step]} source={SCENE_PHOTOS[OB_PHOTO[step]]} accessible={false} resizeMode="cover" style={{position:'absolute',left:0,right:0,top:0,height:'100%',animationName:fadeKF,animationDuration:'420ms',animationTimingFunction:EASE_OUT,animationFillMode:'both'}}/>
     <Svg width="100%" height="100%" viewBox="0 0 10 100" preserveAspectRatio="none" style={{position:'absolute'}}>
      <Defs><SLinear id={`ob-${step}-${mode}`} x1="0" y1="0" x2="0" y2="1">
       {step==='welcome'?<><Stop offset="0" stopColor={shade} stopOpacity=".05"/><Stop offset={short?".1":".28"} stopColor={shade} stopOpacity=".2"/><Stop offset={short?".3":".5"} stopColor={shade} stopOpacity=".86"/><Stop offset=".68" stopColor={shade} stopOpacity=".96"/><Stop offset="1" stopColor={shade} stopOpacity="1"/></>
-      :<><Stop offset="0" stopColor={shade} stopOpacity=".25"/><Stop offset=".22" stopColor={shade} stopOpacity=".55"/><Stop offset=".4" stopColor={shade} stopOpacity=".92"/><Stop offset=".6" stopColor={shade} stopOpacity="1"/><Stop offset="1" stopColor={shade} stopOpacity="1"/></>}
+      :<><Stop offset="0" stopColor={shade} stopOpacity=".25"/><Stop offset=".15" stopColor={shade} stopOpacity=".62"/><Stop offset=".3" stopColor={shade} stopOpacity=".76"/><Stop offset=".7" stopColor={shade} stopOpacity=".74"/><Stop offset="1" stopColor={shade} stopOpacity=".88"/></>}
      </SLinear></Defs>
      <Rect x="0" y="0" width="10" height="100" fill={`url(#ob-${step}-${mode})`}/>
     </Svg>
@@ -801,35 +826,34 @@ function Onboarding({open,finish}){
     {step==='welcome'&&<View style={{paddingBottom:20}}>
      <View style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'center',marginBottom:14}}><Star8 size={18} color={P.clay}/><T style={{fontSize:13,fontWeight:'700',letterSpacing:2,textTransform:'uppercase',color:P.ink}}>Welcome Home</T></View>
      <T serif style={{fontSize:40,lineHeight:46,textAlign:'center'}}>A gentle companion for your first steps.</T>
-     <M style={{fontSize:16,lineHeight:23,textAlign:'center',marginTop:12,paddingHorizontal:8}}>Learn to pray, understand the basics and find your people. At your own pace, with no judgement.</M>
+     <M style={{fontSize:16,lineHeight:23,textAlign:'center',marginTop:12,paddingHorizontal:8}}>Prayer, Quran and duas, at your own pace.</M>
     </View>}
-    {step==='name'&&<>{q('What should we call you?','So we can greet you properly. You can change it any time.')}
-     <View style={{marginTop:26}}><Field P={P} value={name} onChangeText={setName} placeholder="Your first name" autoFocus={Platform.OS!=='web'} returnKeyType="next" onSubmitEditing={()=>go(1)} style={{backgroundColor:P.card,borderColor:P.line,color:P.ink,fontSize:18,textAlign:'center',paddingVertical:16,borderRadius:20}}/></View>
-     <M style={{fontSize:13,textAlign:'center',marginTop:12}}>Only ever stored on this phone.</M></>}
-    {step==='journey'&&<>{q('Where are you on your journey?','There’s no wrong answer. It just helps us meet you where you are.')}
+    {step==='name'&&<>{q('What should we call you?','You can change it any time.')}
+     <View style={{marginTop:26}}><Field P={P} value={name} onChangeText={setName} placeholder="Your first name" autoFocus={Platform.OS!=='web'} returnKeyType="next" onSubmitEditing={()=>go(1)} style={{backgroundColor:P.card,borderColor:OB_EDGE(P),color:P.ink,fontSize:18,textAlign:'center',paddingVertical:16,borderRadius:20,...OB_GLASS(P)}}/></View>
+     <M style={{fontSize:13,textAlign:'center',marginTop:12}}>Stays on this phone.</M></>}
+    {step==='journey'&&<>{q('Where are you on your journey?','There’s no wrong answer.')}
      <View style={{marginTop:16}}>{JOURNEY.map(([k,l,d])=><OptionCard key={k} label={l} detail={d} on={journey===k} onPress={()=>{haptic.select();setJourney(k)}}/>)}</View></>}
-    {step==='goals'&&<>{q('What would help you most?','Choose as many as you like.')}
-     <View style={{marginTop:16}}>{GOALS.map(([k,l,ic])=><OptionCard key={k} multi icon={ic} label={l} on={goals.includes(k)} onPress={()=>{haptic.select();setGoals(g=>g.includes(k)?g.filter(x=>x!==k):[...g,k])}}/>)}</View>
-     <M style={{fontSize:13,textAlign:'center',marginTop:14}}>Your choices won’t lock anything. Everything stays open to you.</M></>}
-    {step==='reminders'&&<>{q('Never miss a prayer','A soft reminder at each prayer time, based on where you are.')}
+    {step==='goals'&&<>{q('What would help most?','Pick as many as you like.')}
+     <View style={{marginTop:16}}>{GOALS.map(([k,l,ic])=><OptionCard key={k} multi icon={ic} label={l} on={goals.includes(k)} onPress={()=>{haptic.select();setGoals(g=>g.includes(k)?g.filter(x=>x!==k):[...g,k])}}/>)}</View></>}
+    {step==='reminders'&&<>{q('Never miss a prayer','A gentle reminder at each prayer time.')}
      <View style={[{marginTop:24,borderRadius:22,padding:16,backgroundColor:P.card,borderWidth:1,borderColor:P.line,flexDirection:'row',gap:12,alignItems:'center'},GLASS]}>
       <View style={{width:40,height:40,borderRadius:12,backgroundColor:P.clay,alignItems:'center',justifyContent:'center'}}><Ic n="moon" s={20} c="#fff"/></View>
-      <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'700'}}>Maghrib time</T><M style={{fontSize:13,marginTop:1}}>It’s time for Maghrib prayer.</M></View><M style={{fontSize:12}}>now</M>
+      <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'700'}}>Maghrib time</T><M style={{fontSize:13,marginTop:1}}>It’s time to pray.</M></View><M style={{fontSize:12}}>now</M>
      </View>
-     <View style={[{marginTop:12,borderRadius:22,paddingHorizontal:16,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS]}>
+     <View style={[{marginTop:12,borderRadius:22,paddingHorizontal:16,backgroundColor:P.card,borderWidth:1,borderColor:OB_EDGE(P)},OB_GLASS(P)]}>
       <Pressable accessibilityRole="button" onPress={()=>{haptic.tap();locate(true)}} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:15,borderBottomWidth:1,borderColor:P.line}}>
-       <Ic n="location-outline" s={20} c={P.clay}/><View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>{s.loc.name}</T><M style={{fontSize:13}}>Tap to use your current location</M></View><Ic n="chevron-forward" s={17} c={P.mut}/>
+       <Ic n="location-outline" s={20} c={P.clay}/><View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>{s.loc.name}</T><M style={{fontSize:13}}>Use my location</M></View><Ic n="chevron-forward" s={17} c={P.mut}/>
       </Pressable>
       <View style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:13}}>
-       <Ic n="notifications-outline" s={20} c={P.clay}/><View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>Adhan reminders</T><M style={{fontSize:13}}>Five gentle chimes a day</M></View>
+       <Ic n="notifications-outline" s={20} c={P.clay}/><View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>Prayer reminders</T><M style={{fontSize:13}}>Five a day</M></View>
        <Switch value={rem} onValueChange={v=>{haptic.select();setRem(v)}} trackColor={{true:P.clay,false:P.line}}/>
       </View>
      </View></>}
     {step==='ready'&&<View style={{paddingTop:4}}>
-     {q(`Your path is ready${name.trim()?`, ${name.trim()}`:''}.`,focus.length?`Focused on ${focus.join(', ').replace(/, ([^,]*)$/,' and $1')}.`:'Everything is here whenever you need it.')}
+     {q(`You’re all set${name.trim()?`, ${name.trim()}`:''}.`,focus.length?`Starting with ${focus.join(', ').replace(/, ([^,]*)$/,' and $1')}.`:'Everything is here when you need it.')}
      <View style={{marginTop:22}}>
-      {[['shield-checkmark-outline','Private by design','Everything you add stays on this phone.'],['moon-outline',`Prayer times for ${s.loc.name}`,rem?'Reminders are on.':'You can turn reminders on any time.'],['sparkles-outline','Your first lesson','What the shahada means · 4 min']].map(([ic,t,d],n)=>
-       <A.View key={t} style={[{flexDirection:'row',alignItems:'center',gap:14,borderRadius:20,padding:15,marginTop:10,backgroundColor:P.card,borderWidth:1,borderColor:P.line},GLASS,enter(reduced,320,10,250+n*550)]}>
+      {[['shield-checkmark-outline','Private','Stays on this phone'],['moon-outline',`Prayer times for ${s.loc.name}`,rem?'Reminders on':'Reminders off'],['sparkles-outline','Your first lesson','The shahada · 4 min']].map(([ic,t,d],n)=>
+       <A.View key={t} style={[{flexDirection:'row',alignItems:'center',gap:14,borderRadius:20,padding:15,marginTop:10,backgroundColor:P.card,borderWidth:1,borderColor:OB_EDGE(P)},OB_GLASS(P),enter(reduced,320,10,250+n*550)]}>
         <View style={{width:40,height:40,borderRadius:12,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n={ic} s={20} c={P.clay}/></View>
         <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'600'}}>{t}</T><M style={{fontSize:13,marginTop:1}}>{d}</M></View>
         <A.View style={{opacity:0,animationName:{from:{opacity:0,transform:[{scale:.9}]},to:{opacity:1,transform:[{scale:1}]}},animationDuration:'220ms',animationDelay:`${(reduced?0:550)+n*550}ms`,animationFillMode:'both',animationTimingFunction:EASE_OUT}}><Ic n="checkmark-circle" s={22} c={P.clay}/></A.View>
@@ -843,10 +867,10 @@ function Onboarding({open,finish}){
    <View style={{position:'absolute',left:0,right:0,bottom:0,paddingHorizontal:22,paddingBottom:ins.bottom+22,alignItems:'center'}}>
     <View style={{width:'100%',maxWidth:520}}>
      {step==='ready'?<>
-      <Btn label="Begin my first lesson" disabled={!ready} onPress={()=>end(true)}/>
-      <Pressable accessibilityRole="button" disabled={!ready} onPress={()=>end(false)} style={{minHeight:44,alignItems:'center',justifyContent:'center',marginTop:6,opacity:ready?1:.4}}><T style={{fontSize:15,fontWeight:'600',color:P.ink}}>Take a look around first</T></Pressable>
+      <Btn label="Start my first lesson" disabled={!ready} onPress={()=>end(true)}/>
+      <Pressable accessibilityRole="button" disabled={!ready} onPress={()=>end(false)} style={{minHeight:44,alignItems:'center',justifyContent:'center',marginTop:6,opacity:ready?1:.4}}><T style={{fontSize:15,fontWeight:'600',color:P.ink}}>Explore first</T></Pressable>
      </>:<Btn label={step==='welcome'?'Let’s begin':'Continue'} disabled={!canNext} onPress={()=>go(1)}/>}
-     {step==='welcome'&&<M style={{fontSize:12,textAlign:'center',marginTop:12}}>Free, private, and made with care in London.</M>}
+     {step==='welcome'&&<M style={{fontSize:12,textAlign:'center',marginTop:12}}>Free and private. Made in London.</M>}
     </View>
    </View>
   </View>
@@ -1152,20 +1176,21 @@ function StoryRings({onOpen}){
  </ScrollView>
 }
 
-function StoryPoster({story,onOpen}){
- return<Pressable accessibilityRole="button" accessibilityLabel={`Read the story: ${story.title}`} onPress={()=>onOpen(story)} style={({pressed})=>({height:320,borderRadius:26,overflow:'hidden',backgroundColor:'#2A211B',transform:[{scale:pressed?.985:1}]})}>
-  <Image source={story.image} accessible={false} style={{position:'absolute',width:'100%',height:'100%'}} resizeMode="cover"/>
-  <Scrim height="75%" rgb="20,14,10" max={.88}/>
-  <View style={{flex:1,padding:20,justifyContent:'space-between'}}>
-   {story.badge?<View style={{alignSelf:'flex-start',backgroundColor:'#D98A1E',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'700'}}>{story.badge}</T></View>:<View/>}
-   <View>
-    <T style={{color:'#FFFFFFCC',fontSize:13,fontWeight:'600'}}>Story of the week · {story.meta}</T>
-    <T serif style={{color:'#fff',fontSize:32,lineHeight:38,marginTop:4}}>{story.title}</T>
-    <T numberOfLines={2} style={{color:'#FFFFFFE0',fontSize:15,lineHeight:21,marginTop:6}}>{story.pages[0]}</T>
-    <View style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:14,backgroundColor:'#fff',borderRadius:99,paddingHorizontal:18,minHeight:44}}><T keep style={{fontSize:15,fontWeight:'700',color:'#2A211B'}}>Read the story</T><Ic n="arrow-forward" s={17} c="#2A211B"/></View>
-   </View>
+/* Story of the week: photo on top, words underneath, like the cards on Home. */
+function StoryFeature({story,onOpen}){
+ const{P,s}=useContext(Ctx),read=(s.storiesRead||[]).includes(story.id);
+ return<Pressable accessibilityRole="button" accessibilityLabel={`Read the story: ${story.title}`} onPress={()=>{haptic.tap();onOpen(story)}}><Card style={{padding:0,marginTop:0,overflow:'hidden',shadowColor:'#000',shadowOpacity:.1,shadowRadius:16,shadowOffset:{width:0,height:8},elevation:3}}>
+  <View style={{margin:8,height:200,borderRadius:20,overflow:'hidden',backgroundColor:P.soft}}>
+   <Image source={story.image} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>
+   {story.badge?<View style={{position:'absolute',left:12,top:12,backgroundColor:'#D98A1E',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'700'}}>{story.badge}</T></View>:null}
   </View>
- </Pressable>
+  <View style={{paddingHorizontal:18,paddingTop:6,paddingBottom:18}}>
+   <T style={{fontSize:13,fontWeight:'600',color:P.clay}}>Story of the week · {story.meta}</T>
+   <T serif style={{fontSize:26,lineHeight:32,marginTop:4}}>{story.title}</T>
+   <M numberOfLines={2} style={{fontSize:15,lineHeight:21,marginTop:4}}>{story.pages[0]}</M>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:14,backgroundColor:P.clay,borderRadius:99,paddingHorizontal:18,minHeight:44}}><T keep style={{fontSize:15,fontWeight:'700',color:P.isDark?P.dkt:'#fff'}}>{read?'Read again':'Read the story'}</T><Ic n="arrow-forward" s={17} c={P.isDark?P.dkt:'#fff'}/></View>
+  </View>
+ </Card></Pressable>
 }
 
 /* Story photo: one per page when the story has them. Each page fades in over the last and drifts slowly, alternating direction. */
@@ -1225,247 +1250,238 @@ function StoryViewer({story,close}){
 
 /* ---------- Quran: reader with per-verse reflections ---------- */
 function Quran(){
- const{P,s,up}=useContext(Ctx),[meaningVisible,setMeaningVisible]=useState(true),[reflectOpen,setReflectOpen]=useState(false),[story,setStory]=useState(null),[playing,setPlaying]=useState(false);
- const verseIndex=Math.max(0,Math.min(FATIHA.length-1,s.quranVerse||0)),verse=FATIHA[verseIndex],bookmarks=s.quranBookmarks||[],bookmarked=bookmarks.includes(verseIndex),tafseer=QURAN_TAFSEER[verseIndex];
- const changeVerse=delta=>{Speech.stop();setPlaying(false);const next=Math.max(0,Math.min(FATIHA.length-1,verseIndex+delta));up(o=>delta>0?{quranVerse:next,fatihaProg:Math.max(o.fatihaProg||0,next===FATIHA.length-1?FATIHA.length:next),days:withToday(o.days)}:{quranVerse:next})};
- const toggleBookmark=()=>up(o=>{const current=o.quranBookmarks||[],next=current.includes(verseIndex)?current.filter(index=>index!==verseIndex):[...current,verseIndex];return{quranBookmarks:next}});
- const playVerse=()=>{Speech.stop();Speech.speak(verse.ar,{language:'ar-SA',rate:.75})};
- const playTafseer=()=>{if(playing){Speech.stop();setPlaying(false);return}setPlaying(true);Speech.speak(tafseer.text,{language:'en',rate:.92,onDone:()=>setPlaying(false),onStopped:()=>setPlaying(false),onError:()=>setPlaying(false)})};
+ const{P,s,up,openLesson}=useContext(Ctx),reduced=useReducedMotion(),[open,setOpen]=useState(false),[meaningVisible,setMeaningVisible]=useState(true),[reflect,setReflect]=useState(null),[story,setStory]=useState(null),[playing,setPlaying]=useState(null);
+ const bookmarks=s.quranBookmarks||[];
+ const toggleBookmark=i=>{haptic.select();up(o=>{const cur=o.quranBookmarks||[];return{quranBookmarks:cur.includes(i)?cur.filter(x=>x!==i):[...cur,i]}})};
+ const stop=()=>{Speech.stop();setPlaying(null)};
+ const speak=(key,text,opts)=>{if(playing===key){stop();return}Speech.stop();setPlaying(key);Speech.speak(text,{...opts,onDone:()=>setPlaying(null),onStopped:()=>setPlaying(null),onError:()=>setPlaying(null)})};
+ const toggleOpen=()=>{haptic.tap();if(open){stop();setReflect(null)}else up(o=>({days:withToday(o.days)}));setOpen(!open)};
  useEffect(()=>()=>{Speech.stop()},[]);
  const read=s.storiesRead||[],friday=new Date().getDay()===5;
  const featured=friday?STORIES.find(x=>x.id==='cave'):STORIES.find(x=>!read.includes(x.id))||STORIES[0];
- const green='#3D5A3A';
+ const green='#3D5A3A',greenInk=P.isDark?'#A8C89E':green;
+ const savedAyahs=AYAHS.filter(a=>(s.savedAyahs||[]).includes(a.ref)),saved=[...bookmarks.slice().sort((a,b)=>a-b).map(i=>({key:`f${i}`,ar:FATIHA[i].ar,en:FATIHA[i].en,ref:`Al-Fātiḥah 1:${i+1}`,go:()=>{haptic.select();setOpen(true);setReflect(i)}})),...savedAyahs.map(a=>({key:a.ref,ar:a.ar,en:a.en,ref:a.ref}))];
+ const more=[
+  {t:'What Al-Fātiḥah means',d:'A short lesson, word by word',ic:'bookmarks-outline',go:()=>openLesson('fatiha-meaning')},
+  {t:'Read the whole Quran',d:'Arabic with English, on quran.com',ic:'book-outline',go:()=>Linking.openURL('https://quran.com').catch(()=>{})},
+  {t:'Find a Quran class',d:'Learn to read with a teacher near you',ic:'navigate-outline',go:()=>Linking.openURL('https://www.google.com/maps/search/quran+classes+near+me').catch(()=>{})}
+ ];
+
  return<View style={{marginHorizontal:2}}>
-  <T serif style={{fontSize:32,lineHeight:38}}>The Quran</T>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Star8 size={14} color={P.clay}/><T style={{color:P.clay,fontWeight:'600',fontSize:13}}>Read · Listen · Reflect</T></View>
+  <T serif style={{fontSize:32,lineHeight:38,marginTop:4}}>The Quran</T>
   <M style={{fontSize:15,marginTop:2}}>A little each day, at your own pace.</M>
 
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:22,marginBottom:12}}>
+  {/* Al-Fātiḥah: a card that drops open to all seven verses, read top to bottom. */}
+  <View style={{marginTop:24,borderRadius:26,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
+   <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} accessibilityLabel={`Al-Fātiḥah, The Opening, ${FATIHA.length} verses. ${open?'Close':'Open to read'}`} onPress={toggleOpen} style={{backgroundColor:green,paddingHorizontal:18,paddingVertical:16,flexDirection:'row',alignItems:'center',gap:12}}>
+    <Star8 size={26} color="#ffffff" opacity={.9}/>
+    <View style={{flex:1}}><T serif style={{color:'#fff',fontSize:20}}>Al-Fātiḥah</T><T style={{color:'#FFFFFFCC',fontSize:13}}>The Opening · {FATIHA.length} verses</T></View>
+    <T style={{fontFamily:ARABIC_FONT,color:'#fff',fontSize:22}}>الفاتحة</T>
+    <View style={{width:32,height:32,borderRadius:16,backgroundColor:'rgba(255,255,255,.16)',alignItems:'center',justifyContent:'center'}}><Ic n={open?'chevron-up':'chevron-down'} s={18} c="#fff"/></View>
+   </Pressable>
+   {!open&&<Pressable accessibilityRole="button" accessibilityLabel="Read Al-Fātiḥah" onPress={toggleOpen} style={{paddingHorizontal:18,paddingVertical:16,flexDirection:'row',alignItems:'center',gap:12}}>
+    <View style={{flex:1}}><T style={{fontFamily:ARABIC_FONT,fontSize:22,lineHeight:40,textAlign:'right',writingDirection:'rtl'}} numberOfLines={1}>{FATIHA[0].ar}</T><M style={{fontSize:14,marginTop:2}}>The surah said in every prayer. Tap to read all seven verses.</M></View>
+   </Pressable>}
+   {open&&<A.View style={enter(reduced,220,6)}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:16,paddingTop:14,paddingBottom:4}}>
+     <Pressable accessibilityRole="button" accessibilityLabel={playing==='all'?'Stop':'Listen to the whole surah'} onPress={()=>speak('all',FATIHA.map(v=>v.ar).join(' '),{language:'ar-SA',rate:.75})} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:40,paddingHorizontal:15,borderRadius:99,backgroundColor:green}}><Ic n={playing==='all'?'pause':'play'} s={15} c="#fff"/><T style={{fontSize:14,fontWeight:'700',color:'#fff'}}>{playing==='all'?'Stop':'Listen to all'}</T></Pressable>
+     <View style={{flex:1}}/>
+     <Pressable accessibilityRole="button" accessibilityState={{selected:meaningVisible}} onPress={()=>{haptic.select();setMeaningVisible(v=>!v)}} style={{minHeight:40,justifyContent:'center',paddingHorizontal:6}}><T style={{fontSize:14,color:P.mut,fontWeight:'600'}}>{meaningVisible?'Hide meaning':'Show meaning'}</T></Pressable>
+    </View>
+    {FATIHA.map((v,i)=>{const marked=bookmarks.includes(i),r=reflect===i,t=QURAN_TAFSEER[i];return<View key={i} style={{paddingHorizontal:16,paddingTop:16,paddingBottom:14,borderTopWidth:i?1:0,borderColor:P.line}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+      <View style={{width:30,height:30,alignItems:'center',justifyContent:'center'}}><Star8 size={30} color={greenInk} opacity={.18}/><T style={{position:'absolute',fontSize:12,fontWeight:'700',color:greenInk}}>{i+1}</T></View>
+      <View style={{flex:1}}/>
+      <Pressable accessibilityRole="button" accessibilityLabel={playing===i?'Stop':`Listen to verse ${i+1}`} onPress={()=>speak(i,v.ar,{language:'ar-SA',rate:.75})} hitSlop={4} style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}><Ic n={playing===i?'pause':'volume-high-outline'} s={19} c={greenInk}/></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={marked?`Remove bookmark from verse ${i+1}`:`Save verse ${i+1}`} onPress={()=>toggleBookmark(i)} hitSlop={4} style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'}}><Ic n={marked?'bookmark':'bookmark-outline'} s={19} c={greenInk}/></Pressable>
+     </View>
+     <T style={{fontFamily:ARABIC_FONT,fontSize:28,lineHeight:52,textAlign:'right',writingDirection:'rtl',marginTop:4}}>{v.ar}</T>
+     {meaningVisible&&<>
+      <T serif style={{fontStyle:'italic',fontSize:15,lineHeight:22,marginTop:6,color:greenInk}}>{v.tr}</T>
+      <T serif style={{fontSize:17,lineHeight:25,marginTop:4}}>{v.en}</T>
+     </>}
+     {t&&<Pressable accessibilityRole="button" accessibilityState={{expanded:r}} onPress={()=>{haptic.select();if(r&&playing==='t'+i)stop();setReflect(r?null:i)}} style={{marginTop:12,borderRadius:16,backgroundColor:P.soft,paddingHorizontal:14,paddingVertical:11}}>
+      <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+       <Ic n="leaf-outline" s={16} c={greenInk}/>
+       <View style={{flex:1}}><T style={{fontSize:12,fontWeight:'700',color:greenInk}}>Reflection</T><T serif style={{fontSize:16,marginTop:1}}>{t.title}</T></View>
+       <Ic n={r?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
+      </View>
+      {r&&<>
+       <T style={{fontSize:15,lineHeight:23,marginTop:8}}>{t.text}</T>
+       <Pressable accessibilityRole="button" accessibilityLabel={playing==='t'+i?'Stop reflection':'Listen to reflection'} onPress={()=>speak('t'+i,t.text,{language:'en',rate:.92})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:10,minHeight:40,paddingHorizontal:14,borderRadius:99,backgroundColor:P.card}}><Ic n={playing==='t'+i?'pause':'volume-high-outline'} s={16} c={greenInk}/><T style={{fontSize:14,fontWeight:'700',color:greenInk}}>{playing==='t'+i?'Stop':'Listen'}</T></Pressable>
+      </>}
+     </Pressable>}
+    </View>})}
+    <Pressable accessibilityRole="button" accessibilityLabel="Close Al-Fātiḥah" onPress={toggleOpen} style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,minHeight:48,borderTopWidth:1,borderColor:P.line}}><T style={{fontSize:14,fontWeight:'600',color:P.mut}}>Close</T><Ic n="chevron-up" s={16} c={P.mut}/></Pressable>
+   </A.View>}
+  </View>
+  <T style={{fontSize:18,fontWeight:'700',marginTop:32,marginBottom:12}}>Story of the week</T>
+  <StoryFeature story={featured} onOpen={setStory}/>
+
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:32,marginBottom:12}}>
    <T style={{fontSize:18,fontWeight:'700'}}>Stories from the Quran</T><M style={{fontSize:13}}>{read.length}/{STORIES.length} read</M>
   </View>
   <StoryRings onOpen={setStory}/>
 
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:28,marginBottom:12}}>
-   <T style={{fontSize:18,fontWeight:'700'}}>Continue reading</T>
-   <Pressable accessibilityRole="button" accessibilityLabel={bookmarked?'Remove verse bookmark':'Bookmark this verse'} onPress={toggleBookmark} style={{flexDirection:'row',alignItems:'center',gap:5,minHeight:44}}><Ic n={bookmarked?'bookmark':'bookmark-outline'} s={18} c={green}/><T style={{fontSize:14,fontWeight:'600',color:green}}>{bookmarked?'Saved':'Save'}</T></Pressable>
+  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:32,marginBottom:12}}>
+   <T style={{fontSize:18,fontWeight:'700'}}>Saved verses</T>{saved.length>0&&<M style={{fontSize:13}}>{saved.length}</M>}
   </View>
-  <View style={{borderRadius:26,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
-   <View style={{backgroundColor:green,paddingHorizontal:18,paddingVertical:14,flexDirection:'row',alignItems:'center',gap:12}}>
-    <Star8 size={26} color="#ffffff" opacity={.9}/>
-    <View style={{flex:1}}><T serif style={{color:'#fff',fontSize:20}}>Al-Fātiḥah</T><T style={{color:'#FFFFFFCC',fontSize:13}}>The Opening · verse {verseIndex+1} of {FATIHA.length}</T></View>
-    <T style={{fontFamily:ARABIC_FONT,color:'#fff',fontSize:22}}>الفاتحة</T>
-   </View>
-   <View style={{flexDirection:'row',gap:4,paddingHorizontal:18,paddingTop:14}}>{FATIHA.map((_,index)=><Pressable key={index} accessibilityRole="button" accessibilityLabel={`Go to verse ${index+1}`} onPress={()=>up({quranVerse:index})} hitSlop={8} style={{flex:1,height:6,borderRadius:3,backgroundColor:index<=verseIndex?green:P.line}}/>)}</View>
-   <View style={{paddingHorizontal:20,paddingTop:22,paddingBottom:18,alignItems:'center'}}>
-    <T style={{fontFamily:ARABIC_FONT,fontSize:verse.ar.length>55?27:34,lineHeight:verse.ar.length>55?50:60,textAlign:'center',writingDirection:'rtl'}}>{verse.ar}</T>
-    {meaningVisible&&<>
-     <T serif style={{fontStyle:'italic',fontSize:16,textAlign:'center',marginTop:8,color:green}}>{verse.tr}</T>
-     <T serif style={{fontSize:18,lineHeight:27,textAlign:'center',marginTop:8}}>{verse.en}</T>
-    </>}
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:14,marginTop:22}}>
-     <Pressable accessibilityRole="button" accessibilityLabel="Previous verse" disabled={verseIndex===0} onPress={()=>changeVerse(-1)} style={{width:48,height:48,borderRadius:24,borderWidth:2,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:verseIndex===0?.4:1}}><Ic n="arrow-back" s={20}/></Pressable>
-     <Chunky label="Listen to this verse" onPress={playVerse} color={green} edge="#283C26" radius={32} style={{width:64,height:64}}><Ic n="play" s={26} c="#fff"/></Chunky>
-     <Pressable accessibilityRole="button" accessibilityLabel="Next verse" disabled={verseIndex===FATIHA.length-1} onPress={()=>changeVerse(1)} style={{width:48,height:48,borderRadius:24,borderWidth:2,borderColor:P.line,alignItems:'center',justifyContent:'center',opacity:verseIndex===FATIHA.length-1?.4:1}}><Ic n="arrow-forward" s={20}/></Pressable>
-    </View>
-    <Pressable accessibilityRole="button" onPress={()=>setMeaningVisible(v=>!v)} style={{marginTop:12,minHeight:40,justifyContent:'center'}}><T style={{fontSize:14,color:P.mut,fontWeight:'600'}}>{meaningVisible?'Hide meaning':'Show meaning'}</T></Pressable>
-   </View>
-   <Pressable accessibilityRole="button" accessibilityState={{expanded:reflectOpen}} onPress={()=>setReflectOpen(v=>!v)} style={{borderTopWidth:1,borderColor:P.line,backgroundColor:P.soft,paddingHorizontal:18,paddingVertical:14}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
-     <Ic n="leaf-outline" s={18} c={green}/>
-     <View style={{flex:1}}><T style={{fontSize:13,fontWeight:'700',color:green}}>Reflection on this verse</T><T serif style={{fontSize:17,marginTop:1}}>{tafseer.title}</T></View>
-     <Ic n={reflectOpen?'chevron-up':'chevron-down'} s={18} c={P.mut}/>
-    </View>
-    {reflectOpen&&<>
-     <T style={{fontSize:16,lineHeight:24,marginTop:10}}>{tafseer.text}</T>
-     <Pressable accessibilityRole="button" accessibilityLabel={playing?'Stop reflection':'Listen to reflection'} onPress={playTafseer} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:44,paddingHorizontal:14,borderRadius:99,backgroundColor:P.card}}><Ic n={playing?'pause':'volume-high-outline'} s={17} c={green}/><T style={{fontSize:14,fontWeight:'700',color:green}}>{playing?'Stop':'Listen'}</T></Pressable>
-    </>}
-   </Pressable>
-  </View>
+  {saved.length?<Card style={{padding:0,marginTop:0,borderRadius:22,overflow:'hidden'}}>{saved.map((v,i)=>{const body=<>
+    <T style={{fontFamily:ARABIC_FONT,fontSize:22,lineHeight:40,textAlign:'right',writingDirection:'rtl'}}>{v.ar}</T>
+    <T serif style={{fontSize:16,lineHeight:23,marginTop:4}}>{v.en}</T>
+    <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:6}}><Ic n={v.go?'bookmark':'heart'} s={13} c={P.clay}/><M style={{fontSize:13,fontWeight:'600'}}>{v.ref}</M></View></>;
+   const st={paddingHorizontal:16,paddingVertical:14,borderTopWidth:i?1:0,borderColor:P.line};
+   return v.go?<Pressable key={v.key} accessibilityRole="button" accessibilityLabel={`Open ${v.ref}`} onPress={v.go} style={st}>{body}</Pressable>:<View key={v.key} style={st}>{body}</View>})}</Card>
+  :<View style={{flexDirection:'row',alignItems:'center',gap:12,padding:16,borderRadius:22,backgroundColor:P.soft}}><Ic n="bookmark-outline" s={20} c={P.mut}/><M style={{flex:1,fontSize:14,lineHeight:20}}>Tap Save on a verse, or the heart on the ayah of the day, and it will wait for you here.</M></View>}
 
-  <M style={{fontSize:13,lineHeight:19,textAlign:'center',marginTop:14,marginBottom:8,paddingHorizontal:8}}>Reflections are a gentle introduction. For deeper tafseer, learn with a trusted teacher.</M>
+  <T style={{fontSize:18,fontWeight:'700',marginTop:32,marginBottom:12}}>Go further</T>
+  <Card style={{padding:0,marginTop:0,borderRadius:22,overflow:'hidden'}}>
+   {more.map((x,i)=><Pressable key={x.t} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`} onPress={()=>{haptic.tap();x.go()}} style={{flexDirection:'row',alignItems:'center',gap:14,paddingHorizontal:16,paddingVertical:14,borderTopWidth:i?1:0,borderColor:P.line}}>
+    <View style={{width:40,height:40,borderRadius:13,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n={x.ic} s={19} c={P.clay}/></View>
+    <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600'}}>{x.t}</T><M style={{fontSize:13,marginTop:1}}>{x.d}</M></View>
+    <Ic n="chevron-forward" s={17} c={P.mut}/>
+   </Pressable>)}
+  </Card>
+
+  <M style={{fontSize:13,lineHeight:19,textAlign:'center',marginTop:20,marginBottom:8,paddingHorizontal:8}}>Reflections are a gentle introduction. For deeper tafseer, learn with a trusted teacher.</M>
   <StoryViewer story={story} close={()=>setStory(null)}/>
  </View>
 }
 
-/* ---------- Duas ---------- */
-function DuaCard({d,first}){
- const{P,s,up}=useContext(Ctx),reduced=useReducedMotion(),[open,setOpen]=useState(false),saved=(s.savedDuas||[]).includes(d.id),color=d.cat==='Heart'?'#7A3E57':'#8A5A1C';
- return<View style={{borderTopWidth:first?0:1,borderColor:P.line}}>
-  <Pressable accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:14,paddingHorizontal:14}}>
-   <View style={{width:40,height:40,borderRadius:13,backgroundColor:tint(color,.12),alignItems:'center',justifyContent:'center'}}><Ic n={d.icon} s={19} c={color}/></View>
-   <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600'}}>{d.title}</T><M style={{fontSize:13,marginTop:1}} numberOfLines={open?undefined:1}>{open?d.src:d.en}</M></View>
-   {saved&&!open&&<Ic n="heart" s={15} c="#B5482F"/>}
-   <Ic n={open?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
-  </Pressable>
-  {open&&<A.View style={[{paddingHorizontal:16,paddingBottom:16},enter(reduced,220,6)]}>
-   <T style={{fontFamily:ARABIC_FONT,fontSize:26,lineHeight:46,textAlign:'right',writingDirection:'rtl'}}>{d.ar}</T>
-   <T serif style={{fontStyle:'italic',fontSize:15,lineHeight:22,color:color,marginTop:8}}>{d.tr}</T>
-   <T style={{fontSize:16,lineHeight:24,marginTop:6}}>{d.en}</T>
-   {d.note&&<M style={{fontSize:13,lineHeight:19,marginTop:8}}>{d.note}</M>}
-   <View style={{flexDirection:'row',gap:10,marginTop:14}}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Listen to ${d.title}`} onPress={()=>{Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:40,paddingHorizontal:16,borderRadius:99,backgroundColor:tint(color,.12)}}><Ic n="volume-high-outline" s={16} c={color}/><T style={{fontSize:14,fontWeight:'600',color}}>Listen</T></Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel={saved?`Remove ${d.title} from saved`:`Save ${d.title}`} onPress={()=>up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})} style={{flexDirection:'row',alignItems:'center',gap:7,minHeight:40,paddingHorizontal:16,borderRadius:99,backgroundColor:saved?tint('#B5482F',.12):P.soft}}><Ic n={saved?'heart':'heart-outline'} s={16} c={saved?'#B5482F':P.mut}/><T style={{fontSize:14,fontWeight:'600',color:saved?'#B5482F':P.ink}}>{saved?'Saved':'Save'}</T></Pressable>
+/* ---------- Duas: by feeling, and the everyday essentials ----------
+   Written for reverts: transliteration first, a plain "simply put" meaning, then the Arabic. */
+/* One dua, laid out like a page: transliteration first, the meaning, then the Arabic. Quiet controls. */
+/* One dua, laid out like a page in a book: number, title, transliteration first, "simply put", Arabic, then a quiet source line. */
+const GRADE=src=>/^Quran/.test(src)?'Quran':'Ṣaḥīḥ';
+function DuaPage({d,accent,num}){
+ const{P,s,up}=useContext(Ctx),reduced=useReducedMotion(),[n,setN]=useState(0),saved=(s.savedDuas||[]).includes(d.id),done=d.count>1&&n>=d.count,long=d.ar.length>200,url=SRC_URL(d.src);
+ const tool={width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center'};
+ return<A.View key={d.id} style={enter(reduced,260,10)}>
+  <View style={{flexDirection:'row',alignItems:'flex-end',justifyContent:'space-between'}}>
+   {num?<T serif style={{fontSize:46,lineHeight:50,color:accent,opacity:.9}}>{num}</T>:<View/>}
+   {d.count>1&&<M style={{fontSize:11,fontWeight:'700',letterSpacing:1.3,marginBottom:8}}>SAY {d.count===100?'100':d.count} TIMES</M>}
+  </View>
+  <T serif style={{fontSize:24,lineHeight:31,fontWeight:'600',marginTop:num?6:0}}>{rich(d.title)}</T>
+  <T serif style={{fontSize:long?18:20,lineHeight:long?28:31,fontStyle:'italic',marginTop:16}}>{d.tr}</T>
+  <M style={{fontSize:11,fontWeight:'700',letterSpacing:1.3,marginTop:22}}>SIMPLY PUT</M>
+  <T style={{fontSize:16,lineHeight:25,color:P.mut,marginTop:6}}>{rich(d.en)}</T>
+  <View style={{marginTop:24,paddingTop:22,borderTopWidth:1,borderColor:P.line}}>
+   <T style={{fontFamily:ARABIC_FONT,fontSize:long?22:27,lineHeight:long?42:50,textAlign:'right',writingDirection:'rtl'}}>{d.ar}</T>
+  </View>
+  {d.note&&<T serif style={{fontSize:15,lineHeight:23,color:P.mut,marginTop:20,paddingLeft:14,borderLeftWidth:2,borderColor:tint(accent,.45)}}>{rich(d.note)}</T>}
+  <View style={{flexDirection:'row',alignItems:'center',marginTop:22,gap:6}}>
+   <Pressable accessibilityRole="link" accessibilityLabel={`Source: ${d.src}, ${GRADE(d.src)}`} disabled={!url} onPress={()=>url&&Linking.openURL(url)} hitSlop={8} style={{flex:1,flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:8}}>
+    {GRADE(d.src)!=='Quran'&&<View style={{paddingHorizontal:8,paddingVertical:3,borderRadius:99,backgroundColor:tint(accent,.12)}}><T keep style={{fontSize:11,fontWeight:'700',letterSpacing:.4,color:accent}}>{GRADE(d.src)}</T></View>}
+    <M style={{fontSize:12.5,fontWeight:'600'}}>{d.src}</M>{url&&<Ic n="open-outline" s={12} c={P.mut}/>}
+   </Pressable>
+   {d.count>1&&<Pressable accessibilityRole="button" accessibilityLabel={done?'Done. Tap to start again':`Count ${n} of ${d.count}. Tap to count`} onPress={()=>{if(done){setN(0);return}haptic.select();const m=n+1;setN(m);if(m>=d.count)haptic.ok()}} style={({pressed})=>({height:36,minWidth:64,paddingHorizontal:12,borderRadius:18,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,borderWidth:1,borderColor:done?OK_GREEN:P.line,backgroundColor:done?tint(OK_GREEN,.12):'transparent',transform:[{scale:pressed?.95:1}]})}>
+    {done?<Ic n="checkmark" s={15} c={OK_GREEN}/>:<T keep style={{fontSize:13,fontWeight:'700'}}>{n}<T keep style={{fontSize:13,color:P.mut}}> / {d.count}</T></T>}
+   </Pressable>}
+   <Pressable accessibilityRole="button" accessibilityLabel="Listen" onPress={()=>{haptic.tap();Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={tool}><Ic n="volume-high-outline" s={19} c={P.mut}/></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={saved?'Remove from saved':'Save this dua'} onPress={()=>{haptic.select();up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})}} style={tool}><Ic n={saved?'heart':'heart-outline'} s={19} c={saved?'#C2553A':P.mut}/></Pressable>
+  </View>
+ </A.View>
+}
+
+/* An opened list: one calm editorial scroll, like the wudhu article. */
+function DuaSheet({open,close}){
+ const{P}=useContext(Ctx),ins=useSafeAreaInsets();
+ useEffect(()=>()=>{Speech.stop()},[]);
+ if(!open)return null;
+ const{kind,item}=open,feeling=kind==='feeling',list=(kind==='saved'?item.ids:item.duas).map(duaById).filter(Boolean);
+ const accent=P.isDark?(feeling?mixHex(item.bg,'#FFFFFF',.3):P.clay):(feeling?mixHex(item.bg,'#000000',.45):P.clay);
+ const shut=()=>{Speech.stop();close()};
+ const kicker=feeling?'I AM FEELING':kind==='routine'?'DAILY ADHKAR':'SAVED';
+ const heading=feeling?item.label:kind==='saved'?'Your duas':item.title;
+ return<Modal visible animationType="slide" onRequestClose={shut}>
+  <View style={{flex:1,backgroundColor:P.bg}}>
+   <Glow/>
+   <StatusBar barStyle={P.isDark?'light-content':'dark-content'}/>
+   <View style={{paddingTop:ins.top+8,paddingHorizontal:18,width:'100%',maxWidth:640,alignSelf:'center'}}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={shut} hitSlop={8} style={{width:40,height:40,borderRadius:20,alignItems:'center',justifyContent:'center',backgroundColor:P.card,...FG(P)}}><Ic n="close" s={19}/></Pressable>
    </View>
-  </A.View>}
- </View>
+   <ScrollView style={{flex:1}} contentContainerStyle={{paddingHorizontal:26,paddingTop:18,paddingBottom:ins.bottom+48,width:'100%',maxWidth:640,alignSelf:'center'}} showsVerticalScrollIndicator={false}>
+    <M style={{fontSize:11,fontWeight:'700',letterSpacing:1.5,color:accent}}>{kicker}</M>
+    <T serif style={{fontSize:38,lineHeight:44,fontWeight:'600',marginTop:6}}>{heading}</T>
+    <M style={{fontSize:14,marginTop:8}}>{list.length} {list.length===1?'dua':'duas'}{kind==='routine'?` · ${item.sub}`:''} · from the Quran and ṣaḥīḥ hadith</M>
+    {feeling&&<T serif style={{fontSize:18,lineHeight:28,fontStyle:'italic',marginTop:24}}>{item.word}</T>}
+    {feeling&&item.support&&<View style={{marginTop:22,borderRadius:18,backgroundColor:P.card,...FG(P),padding:16}}>
+     <T style={{fontSize:15,fontWeight:'700'}}>You don’t have to carry this alone</T>
+     <T style={{fontSize:14,lineHeight:21,marginTop:6}}>If you’re thinking about ending your life or hurting yourself, please talk to someone now. In the UK, Samaritans are free, any time, on 116 123. In an emergency, call 999.</T>
+     <Pressable accessibilityRole="button" accessibilityLabel="Call Samaritans on 116 123" onPress={()=>Linking.openURL('tel:116123').catch(()=>{})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:42,paddingHorizontal:16,borderRadius:99,backgroundColor:'#C2553A'}}><Ic n="call" s={15} c="#fff"/><T keep style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Call 116 123</T></Pressable>
+     <M style={{fontSize:12,lineHeight:18,marginTop:10}}>Speaking to your GP, a counsellor or a trusted imam is a strength, not a lack of faith.</M>
+    </View>}
+    <View style={{height:1,backgroundColor:P.line,marginTop:30,marginBottom:30}}/>
+    {list.map((d,k)=><View key={d.id+k}>
+     {k>0&&<View style={{height:1,backgroundColor:P.line,marginVertical:36}}/>}
+     <DuaPage d={d} accent={accent} num={list.length>1?String(k+1).padStart(2,'0'):null}/>
+    </View>)}
+    <View style={{alignItems:'center',marginTop:48}}><Star8 size={14} color={accent} opacity={.5}/></View>
+    <T serif style={{fontSize:16,lineHeight:24,fontStyle:'italic',textAlign:'center',color:P.mut,marginTop:16,paddingHorizontal:12}}>You can always talk to Allah in your own words, in any language.</T>
+    <Pressable accessibilityRole="button" accessibilityLabel="Done" onPress={shut} style={({pressed})=>({alignSelf:'center',marginTop:22,height:50,paddingHorizontal:34,borderRadius:25,alignItems:'center',justifyContent:'center',backgroundColor:P.isDark?'#FBF7F2':'#18231F',transform:[{scale:pressed?.98:1}]})}><T keep style={{fontSize:16,fontWeight:'700',color:P.isDark?'#18231F':'#fff'}}>Done</T></Pressable>
+   </ScrollView>
+  </View>
+ </Modal>
+}
+
+/* A feeling as a soft colour card with words only: "I am feeling" and the feeling, like islamestic's cards. */
+function FeelingBox({f,onPress}){
+ const{P}=useContext(Ctx),bg=P.isDark?mixHex(f.bg,'#111C1B',.5):mixHex(f.bg,'#FFFFFF',.25),ink=P.isDark?'#FBF7F2':f.ink;
+ return<Pressable accessibilityRole="button" accessibilityLabel={`I’m feeling ${f.label}. ${f.line}`} onPress={onPress} style={({pressed})=>({width:'48.4%',aspectRatio:1.55,borderRadius:18,backgroundColor:bg,overflow:'hidden',borderWidth:1,borderColor:P.isDark?'rgba(255,255,255,.06)':'rgba(255,255,255,.7)',justifyContent:'flex-end',padding:14,transform:[{scale:pressed?.97:1}]})}>
+  <View pointerEvents="none" style={{position:'absolute',right:-28,top:-28,width:96,height:96,borderRadius:48,backgroundColor:'rgba(255,255,255,.18)'}}/>
+  <T keep style={{fontSize:12,fontWeight:'600',color:ink,opacity:.72}}>I am feeling</T>
+  <T keep numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={{fontSize:20,lineHeight:25,fontWeight:'700',color:ink}}>{f.label==='Hurt by others'?'Hurt':f.label}</T>
+ </Pressable>
 }
 
 function Duas(){
- const{P,s,now}=useContext(Ctx),[cat,setCat]=useState('All'),moment=duaForNow(new Date(now));
- const saved=s.savedDuas||[],list=DUAS.filter(d=>cat==='All'||(cat==='Saved'?saved.includes(d.id):d.cat===cat));
- const h=new Date(now).getHours(),greeting=h<12?'This morning':h<18?'This afternoon':'This evening';
- return<View style={{marginHorizontal:2}}>
-  <T serif style={{fontSize:32,lineHeight:38}}>Duas</T>
-  <M style={{fontSize:15,marginTop:2}}>Short words for every moment of the day.</M>
-  <View style={{marginTop:20,borderRadius:26,overflow:'hidden',backgroundColor:'#5B3F1D'}}>
-   <View pointerEvents="none" style={{position:'absolute',left:-40,bottom:-40}}><Star8 size={150} color="#fff" opacity={.07}/></View>
-   <View style={{padding:20}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n="time-outline" s={15} c="#F2C98A"/><T style={{color:'#F2C98A',fontSize:13,fontWeight:'700'}}>{greeting} · {moment.title}</T></View>
-    <T style={{fontFamily:ARABIC_FONT,color:'#fff',fontSize:30,lineHeight:54,textAlign:'right',writingDirection:'rtl',marginTop:12}}>{moment.ar}</T>
-    <T serif style={{color:'#F2C98A',fontStyle:'italic',fontSize:15,lineHeight:22,marginTop:6}}>{moment.tr}</T>
-    <T style={{color:'#fff',fontSize:17,lineHeight:25,marginTop:6}}>{moment.en}</T>
-    <Pressable accessibilityRole="button" accessibilityLabel="Listen" onPress={()=>{Speech.stop();Speech.speak(moment.ar,{language:'ar-SA',rate:.7})}} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:16,minHeight:44,paddingHorizontal:16,borderRadius:99,backgroundColor:'#fff'}}><Ic n="play" s={16} c="#5B3F1D"/><T keep style={{fontWeight:'700',fontSize:14,color:'#5B3F1D'}}>Listen</T></Pressable>
+ const{P,s,now}=useContext(Ctx),[sheet,setSheet]=useState(null),[more,setMore]=useState(false),r=routineForNow(new Date(now));
+ const saved=(s.savedDuas||[]).filter(id=>duaById(id));
+ const nowBg=P.isDark?'#2E2A26':'#2F2B28';
+ return<View>
+  <T style={{fontSize:28,lineHeight:34,fontWeight:'700'}}>Duas</T>
+  <M style={{fontSize:15,marginTop:2}}>Words for every feeling, and every day.</M>
+
+  <Pressable accessibilityRole="button" accessibilityLabel={`Right now: ${r.title}, ${r.duas.length} duas`} onPress={()=>{haptic.tap();setSheet({kind:'routine',item:r})}} style={({pressed})=>({marginTop:18,borderRadius:18,backgroundColor:nowBg,padding:18,flexDirection:'row',alignItems:'center',gap:14,overflow:'hidden',transform:[{scale:pressed?.98:1}]})}>
+   <View pointerEvents="none" style={{position:'absolute',right:-46,bottom:-56,width:120,height:120,borderRadius:60,backgroundColor:r.tone,opacity:.9}}/>
+   <View style={{width:48,height:48,borderRadius:24,backgroundColor:'#F7F1EA',alignItems:'center',justifyContent:'center'}}><Ionicons name="play" size={20} color="#2F2B28" style={{marginLeft:3}}/></View>
+   <View style={{flex:1}}>
+    <T keep style={{fontSize:12,fontWeight:'700',letterSpacing:.6,color:'#F7F1EACC'}}>RIGHT NOW</T>
+    <T keep style={{fontSize:17,fontWeight:'700',color:'#F7F1EA',marginTop:2}}>{r.id==='moments'?'Duas for the day':`${r.title} remembrance`}</T>
+    <T keep style={{fontSize:13,color:'#F7F1EACC',marginTop:1}}>{r.duas.length} duas · a few minutes</T>
    </View>
+  </Pressable>
+
+  <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>How are you feeling?</T>
+  <M style={{fontSize:14,marginTop:2}}>Tap a feeling for duas that fit it.</M>
+  <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:12}}>
+   {(more?FEELINGS:FEELINGS.slice(0,8)).map(f=><FeelingBox key={f.id} f={f} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}}/>)}
   </View>
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:24,paddingBottom:2}}>
-   {[['All'],['Daily'],['Heart'],['Saved']].map(([c])=>{const on=cat===c;return<Pressable key={c} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setCat(c)}} style={{flexDirection:'row',alignItems:'center',minHeight:40,paddingHorizontal:16,borderRadius:99,borderWidth:1,borderColor:on?P.clay:P.line,backgroundColor:on?P.clay:P.card}}><T style={{fontSize:14,fontWeight:'600',color:on?'#fff':P.ink}}>{c}{c==='Saved'&&saved.length?` · ${saved.length}`:''}</T></Pressable>})}
-  </ScrollView>
-  {list.length?<Card style={{padding:0,marginTop:14,borderRadius:22,overflow:'hidden'}}>{list.map((d,i)=><DuaCard key={d.id} d={d} first={!i}/>)}</Card>:<View style={{alignItems:'center',paddingVertical:30}}><Ic n="heart-outline" s={28} c={P.mut}/><M style={{fontSize:15,marginTop:8,textAlign:'center'}}>Tap the heart on any dua to keep it here.</M></View>}
-  <M style={{fontSize:12,lineHeight:18,textAlign:'center',marginTop:20,marginBottom:8,paddingHorizontal:16}}>You can make duʿāʾ in any language. These are the words the Prophet ﷺ taught, if you’d like to learn them.</M>
- </View>
-}
+  <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setMore(!more)}} style={{marginTop:12,minHeight:44,alignSelf:'center',paddingHorizontal:18,borderRadius:99,backgroundColor:P.card,...FG(P),alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6}}><T style={{fontSize:14,fontWeight:'600'}}>{more?'Show fewer':`All feelings · ${FEELINGS.length}`}</T><Ic n={more?'chevron-up':'chevron-down'} s={16} c={P.mut}/></Pressable>
 
-/* ---------- Community (sample listings: swap EVENTS/CLASSES for your backend) ---------- */
-const nd=wd=>{const d=new Date(),k=(wd-d.getDay()+7)%7;d.setDate(d.getDate()+(k||7));return d};
-const AUD={Everyone:{c:'#7A3426',e:'#52221A',ic:'people'},Sisters:{c:'#7A3E57',e:'#552A3C',ic:'woman'},Brothers:{c:'#2F5D5A',e:'#1F403E',ic:'man'},Online:{c:'#2E5A78',e:'#1E3D52',ic:'videocam'}};
-const audLabel=a=>a==='Everyone'||a==='Online'?a:`${a} only`;
-
-function Community(){
- const{P,s,up,openLearn}=useContext(Ctx),[f,setF]=useState('All'),[day,setDay]=useState(null);
- const rs=k=>up(o=>({rsvp:{...o.rsvp,[k]:!o.rsvp[k]}}));
- const friday=nd(5);
- const events=[
-  {id:'e1',d:nd(0),aud:'Sisters',t:'Sisters 5K walk',time:'9:30am',place:'Walthamstow Marshes',going:12},
-  {id:'e2',d:nd(2),aud:'Everyone',t:'Café open afternoon',time:'12:00–5:00pm',place:'The centre, Leyton',going:31},
-  {id:'e3',d:nd(4),aud:'Online',t:'Qur’an reflection circle',time:'7:30pm',place:'Online',going:18},
-  {id:'e4',d:nd(3),aud:'Brothers',t:'Brothers’ football',time:'8:00pm',place:'Leyton Leisure',going:14}
- ].sort((a,b)=>a.d-b.d);
- const classes=[
-  {id:'c1',aud:'Sisters',t:'Beginners Qur’an',when:'Sundays · 12:30–1:30pm',m:'8-week course · £50',icon:'book',book:1},
-  {id:'c2',aud:'Sisters',t:'Tafseer of the Qur’an',when:'Tuesdays · 10:00–11:00am',m:'Free · drop in',icon:'leaf'},
-  {id:'c3',aud:'Brothers',t:'Islam basics',when:'Wednesdays · 7:00–8:00pm',m:'Free · drop in',icon:'school'}
- ];
- const okAud=a=>f==='All'||a===f||(f!=='Online'&&a==='Everyone');
- const shown=events.filter(e=>okAud(e.aud)&&(!day||dayKey(e.d)===day));
- const week=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()+i);return d});
- const mine=[...events.filter(e=>s.rsvp[e.id]),...(s.rsvp.fri?[{id:'fri',d:friday,t:'Friday social & tea',time:'7:00pm',aud:'Everyone'}]:[])].sort((a,b)=>a.d-b.d);
- const going=!!s.rsvp.fri;
- return<View style={{marginHorizontal:2}}>
-  <T serif style={{fontSize:32,lineHeight:38}}>Community</T>
-  <M style={{fontSize:15,marginTop:2}}>You’re never on your own. Come as you are.</M>
-
-  {(f==='All'||f==='Everyone')&&<View style={{marginTop:18,borderRadius:28,backgroundColor:P.card,borderWidth:1,borderColor:P.line,shadowColor:'#30231c',shadowOpacity:.1,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:4}}>
-   <View style={{margin:8,height:230,borderRadius:22,overflow:'hidden',backgroundColor:P.soft}}>
-    <Image source={require('./assets/community-featured-social-separate-groups-card.jpg')} accessibilityLabel="Women and men sharing tea at separate tables in a welcoming community space" style={{width:'100%',height:'100%'}} resizeMode="cover"/>
-    <View style={{position:'absolute',left:12,top:12,width:58,borderRadius:16,backgroundColor:P.isDark?'#1F1B18':'#FFFFFF',alignItems:'center',paddingVertical:8,shadowColor:'#000',shadowOpacity:.15,shadowRadius:8,shadowOffset:{width:0,height:3}}}>
-     <T style={{fontSize:12,fontWeight:'700',color:P.clay}}>{friday.toLocaleDateString('en-GB',{month:'short'}).toUpperCase()}</T>
-     <T serif style={{fontSize:26,lineHeight:30}}>{friday.getDate()}</T>
-    </View>
-   </View>
-   <View style={{paddingHorizontal:18,paddingTop:8,paddingBottom:18}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:5,backgroundColor:tint('#D98A1E',.14),borderRadius:99,paddingHorizontal:10,paddingVertical:5}}><Star8 size={12} color="#B5701A"/><T style={{fontSize:12,fontWeight:'700',color:'#9A5F12'}}>This Friday</T></View>
-     <T style={{fontSize:13,color:P.mut}}>Everyone welcome · Free</T>
-    </View>
-    <T serif style={{fontSize:28,lineHeight:34,marginTop:10}}>Friday social & tea</T>
-    <T style={{fontSize:15,lineHeight:22,color:P.mut,marginTop:4}}>A relaxed evening with tea and good company. Come as you are, stay as long as you like.</T>
-    <View style={{flexDirection:'row',gap:16,marginTop:12}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n="time-outline" s={16} c={P.clay}/><T style={{fontSize:14,fontWeight:'600'}}>{friday.toLocaleDateString('en-GB',{weekday:'short'})} · 7:00pm</T></View>
-     <View style={{flexDirection:'row',alignItems:'center',gap:6,flex:1}}><Ic n="location-outline" s={16} c={P.clay}/><T numberOfLines={1} style={{fontSize:14,fontWeight:'600',flex:1}}>The centre, Leyton</T></View>
-    </View>
-    <View style={{height:1,backgroundColor:P.line,marginVertical:16}}/>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
-     <View style={{flexDirection:'row',alignItems:'center'}}>
-      {['#C98B6F','#7FA08E','#D7AE6A','#8E7AA8'].map((color,i)=><View key={color} style={{width:30,height:30,borderRadius:15,backgroundColor:color,borderWidth:2,borderColor:P.card,marginLeft:i?-9:0,alignItems:'center',justifyContent:'center'}}><Ic n="person" s={14} c="#fff"/></View>)}
-      <T style={{fontSize:14,fontWeight:'600',marginLeft:10}}>{going?25:24} going</T>
-     </View>
-     <Chunky label={going?'You’re going. Tap to cancel':'I’ll come'} onPress={()=>rs('fri')} color={going?'#3E7B3A':P.clay} edge={going?'#2B5828':'#4E1F17'} radius={99} style={{paddingHorizontal:18,minHeight:48,flexDirection:'row',gap:6}}>
-      <Ic n={going?'checkmark-circle':'add-circle-outline'} s={19} c="#fff"/><T style={{fontSize:15,fontWeight:'800',color:'#fff'}}>{going?'Going':'I’ll come'}</T>
-     </Chunky>
-    </View>
-   </View>
-  </View>}
-
-  {mine.length>0&&<View style={{marginTop:16,borderRadius:22,padding:16,backgroundColor:P.soft,flexDirection:'row',alignItems:'center',gap:12}}>
-   <View style={{width:44,height:44,borderRadius:22,backgroundColor:'#3E7B3A',alignItems:'center',justifyContent:'center'}}><Ic n="calendar" s={20} c="#fff"/></View>
-   <View style={{flex:1}}><T style={{fontSize:13,fontWeight:'700',color:'#3E7B3A'}}>You’re going · {mine.length} {mine.length===1?'event':'events'}</T><T style={{fontSize:16,fontWeight:'700',marginTop:1}}>{mine[0].t}</T><M style={{fontSize:13}}>{mine[0].d.toLocaleDateString('en-GB',{weekday:'long'})} · {mine[0].time}</M></View>
-  </View>}
-
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:8,paddingTop:22}}>
-   {['All','Sisters','Brothers','Online'].map(x=>{const on=f===x,a=AUD[x==='All'?'Everyone':x];return<Pressable key={x} accessibilityRole="button" accessibilityState={{selected:on}} onPress={()=>{haptic.select();setF(x)}} style={{flexDirection:'row',alignItems:'center',gap:6,minHeight:42,paddingHorizontal:16,borderRadius:99,borderWidth:2,borderColor:on?a.c:P.line,backgroundColor:on?a.c:P.card}}>
-    <Ic n={x==='All'?'apps-outline':a.ic+'-outline'} s={15} c={on?'#fff':a.c}/><T style={{fontSize:14,fontWeight:'600',color:on?'#fff':P.ink}}>{x}</T>
-   </Pressable>})}
-  </ScrollView>
-
-  <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:26,marginBottom:12}}>
-   <T style={{fontSize:20,fontWeight:'700'}}>This week</T>
-   {day&&<Pressable accessibilityRole="button" onPress={()=>setDay(null)} style={{minHeight:40,justifyContent:'center'}}><T style={{fontSize:14,fontWeight:'600',color:P.clay}}>Show all days</T></Pressable>}
-  </View>
-  <View style={{flexDirection:'row',justifyContent:'space-between'}}>
-   {week.map(d=>{const k=dayKey(d),on=day===k,has=events.some(e=>dayKey(e.d)===k&&okAud(e.aud));return<Pressable key={k} accessibilityRole="button" accessibilityState={{selected:on}} accessibilityLabel={`${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric'})}${has?', has events':''}`} onPress={()=>{haptic.select();setDay(on?null:k)}} style={{width:44,paddingVertical:10,borderRadius:16,alignItems:'center',backgroundColor:on?P.clay:P.card,borderWidth:1,borderColor:on?P.clay:P.line}}>
-    <T style={{fontSize:12,fontWeight:'600',color:on?'#FFFFFFCC':P.mut}}>{d.toLocaleDateString('en-GB',{weekday:'narrow'})}</T>
-    <T style={{fontSize:18,fontWeight:'800',marginTop:2,color:on?'#fff':P.ink}}>{d.getDate()}</T>
-    <View style={{width:6,height:6,borderRadius:3,marginTop:4,backgroundColor:has?(on?'#fff':'#D98A1E'):'transparent'}}/>
-   </Pressable>})}
-  </View>
-
-  {shown.length?shown.map(e=>{const a=AUD[e.aud],on=!!s.rsvp[e.id];return<View key={e.id} style={{marginTop:12,borderRadius:22,backgroundColor:P.card,borderWidth:1,borderColor:P.line,flexDirection:'row',overflow:'hidden'}}>
-   <View style={{width:72,backgroundColor:a.c,alignItems:'center',justifyContent:'center',paddingVertical:14}}>
-    <T style={{color:'#FFFFFFCC',fontSize:12,fontWeight:'700'}}>{e.d.toLocaleDateString('en-GB',{weekday:'short'}).toUpperCase()}</T>
-    <T serif style={{color:'#fff',fontSize:30,lineHeight:34}}>{e.d.getDate()}</T>
-    <T style={{color:'#FFFFFFCC',fontSize:12,fontWeight:'600'}}>{e.d.toLocaleDateString('en-GB',{month:'short'})}</T>
-   </View>
-   <View style={{flex:1,padding:14}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:6}}><Ic n={a.ic} s={13} c={a.c}/><T style={{fontSize:12,fontWeight:'700',color:a.c}}>{audLabel(e.aud)}</T><T style={{fontSize:12,color:P.mut}}>· Free</T></View>
-    <T style={{fontSize:17,fontWeight:'700',marginTop:4}}>{e.t}</T>
-    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:4}}><Ic n="time-outline" s={14} c={P.mut}/><M style={{fontSize:13}}>{e.time}</M></View>
-    <View style={{flexDirection:'row',alignItems:'center',gap:5,marginTop:2}}><Ic n={e.aud==='Online'?'globe-outline':'location-outline'} s={14} c={P.mut}/><M style={{fontSize:13,flex:1}} numberOfLines={1}>{e.place}</M></View>
-    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:10}}>
-     <M style={{fontSize:13}}>{e.going+(on?1:0)} going</M>
-     <Pressable accessibilityRole="button" accessibilityLabel={on?`Cancel going to ${e.t}`:`Join ${e.t}`} onPress={()=>rs(e.id)} style={{flexDirection:'row',alignItems:'center',gap:5,minHeight:40,paddingHorizontal:14,borderRadius:99,backgroundColor:on?'#3E7B3A':tint(a.c,.12)}}><Ic n={on?'checkmark':'add'} s={16} c={on?'#fff':a.c}/><T style={{fontSize:14,fontWeight:'700',color:on?'#fff':a.c}}>{on?'Going':'Join'}</T></Pressable>
-    </View>
-   </View>
-  </View>}):<View style={{alignItems:'center',paddingVertical:28}}><Star8 size={28} color={P.line}/><M style={{fontSize:15,marginTop:10,textAlign:'center'}}>Nothing on this day yet. Try another day.</M></View>}
-
-  <T style={{fontSize:20,fontWeight:'700',marginTop:30,marginBottom:12}}>Classes</T>
-  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:12,paddingRight:8}}>
-   {classes.filter(c=>okAud(c.aud)).map(c=>{const a=AUD[c.aud],on=!!s.rsvp[c.id];return<View key={c.id} style={{width:250,borderRadius:24,overflow:'hidden',backgroundColor:P.card,borderWidth:1,borderColor:P.line}}>
-    <View style={{backgroundColor:a.c,padding:16,height:104,justifyContent:'space-between'}}>
-     <View pointerEvents="none" style={{position:'absolute',right:-20,top:-20}}><Star8 size={90} color="#fff" opacity={.1}/></View>
-     <View style={{width:40,height:40,borderRadius:14,backgroundColor:'rgba(255,255,255,.18)',alignItems:'center',justifyContent:'center'}}><Ic n={c.icon} s={20} c="#fff"/></View>
-     <T style={{color:'#fff',fontSize:12,fontWeight:'700'}}>{audLabel(c.aud)}</T>
-    </View>
-    <View style={{padding:16}}>
-     <T serif style={{fontSize:21,lineHeight:26}}>{c.t}</T>
-     <M style={{fontSize:13,marginTop:4}}>{c.when}</M>
-     <M style={{fontSize:13}}>{c.m}</M>
-     {c.book?<Chunky label={on?'Booked. Tap to cancel':'Book a place'} onPress={()=>rs(c.id)} color={on?'#3E7B3A':a.c} edge={on?'#2B5828':a.e} radius={99} style={{marginTop:14,minHeight:46,flexDirection:'row',gap:6}}><Ic n={on?'checkmark':'ticket-outline'} s={17} c="#fff"/><T style={{color:'#fff',fontWeight:'800',fontSize:15}}>{on?'Booked':'Book a place'}</T></Chunky>
-     :<View style={{marginTop:14,minHeight:46,borderRadius:99,borderWidth:2,borderColor:P.line,alignItems:'center',justifyContent:'center'}}><T style={{fontSize:14,fontWeight:'600',color:P.mut}}>Just come along</T></View>}
-    </View>
-   </View>})}
-  </ScrollView>
-
-  <T style={{fontSize:20,fontWeight:'700',marginTop:30,marginBottom:12}}>Support for you</T>
-  <View style={{flexDirection:'row',gap:12}}>
-   {[
-    {t:'Ask a question',d:'Private, reviewed answers',ic:'chatbubbles-outline',c:'#7A3426',go:()=>openLearn('questions')},
-    {t:'Find a mosque',d:'Mosques near you',ic:'navigate-outline',c:'#2F5D5A',go:()=>Linking.openURL('https://www.google.com/maps/search/mosque+near+me').catch(()=>{})}
-   ].map(x=><Pressable key={x.t} accessibilityRole="button" onPress={x.go} style={({pressed})=>({flex:1,minHeight:130,borderRadius:22,padding:16,backgroundColor:P.card,borderWidth:2,borderBottomWidth:pressed?2:5,borderColor:P.line,justifyContent:'space-between',marginTop:pressed?3:0})}>
-    <View style={{width:42,height:42,borderRadius:14,backgroundColor:tint(x.c,.12),alignItems:'center',justifyContent:'center'}}><Ic n={x.ic} s={21} c={x.c}/></View>
-    <View><T style={{fontSize:16,fontWeight:'700'}}>{x.t}</T><M style={{fontSize:13,marginTop:2}}>{x.d}</M></View>
+  <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Every day</T>
+  <M style={{fontSize:14,marginTop:2}}>The essentials, morning to night.</M>
+  <View style={{flexDirection:'row',flexWrap:'wrap',gap:10,marginTop:12}}>
+   {ROUTINES.map(x=><Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.title}, ${x.duas.length} duas`} onPress={()=>{haptic.tap();setSheet({kind:'routine',item:x})}} style={({pressed})=>({width:'48.5%',flexGrow:1,minHeight:132,borderRadius:20,backgroundColor:P.card,...FG(P),padding:16,justifyContent:'space-between',transform:[{scale:pressed?.98:1}]})}>
+    <View style={{width:40,height:40,borderRadius:20,backgroundColor:tint(x.tone,P.isDark?.3:.35),alignItems:'center',justifyContent:'center'}}><Ic n={x.icon} s={20} c={P.ink}/></View>
+    <View><T style={{fontSize:16,fontWeight:'700'}}>{x.title}</T><M style={{fontSize:13,marginTop:1}}>{x.duas.length} duas · {x.sub}</M></View>
    </Pressable>)}
   </View>
-  <View style={{height:12}}/>
- </View>}
+
+  {saved.length>0&&<>
+   <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Saved</T>
+   <Pressable accessibilityRole="button" onPress={()=>{haptic.tap();setSheet({kind:'saved',item:{title:'Saved duas',sub:'The ones you keep coming back to',ids:saved}})}} style={{marginTop:12,borderRadius:20,backgroundColor:P.card,...FG(P),padding:16,flexDirection:'row',alignItems:'center',gap:14}}>
+    <View style={{width:40,height:40,borderRadius:20,backgroundColor:tint('#C2553A',.14),alignItems:'center',justifyContent:'center'}}><Ic n="heart" s={18} c="#C2553A"/></View>
+    <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'700'}}>{saved.length} saved {saved.length===1?'dua':'duas'}</T><M numberOfLines={1} style={{fontSize:13,marginTop:1}}>{saved.map(id=>duaById(id).title).join(' · ')}</M></View>
+    <Ic n="chevron-forward" s={17} c={P.mut}/>
+   </Pressable>
+  </>}
+
+  <M style={{fontSize:12,lineHeight:18,textAlign:'center',marginTop:24,marginBottom:8,paddingHorizontal:16}}>Transliteration is a bridge while you learn to read Arabic. Each dua lists its source so you can check it with a teacher.</M>
+  <DuaSheet open={sheet} close={()=>setSheet(null)}/>
+ </View>
+}
 
 /* ---------- Common questions ---------- */
 function Questions({embedded}){
