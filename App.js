@@ -1408,13 +1408,12 @@ function DuaSheet({open,close}){
  </Modal>
 }
 
-function FeelingCard({f,onPress}){
- return<Pressable accessibilityRole="button" accessibilityLabel={`I’m feeling ${f.label}. ${f.line}`} onPress={onPress} style={({pressed})=>({marginTop:10,height:78,borderRadius:16,backgroundColor:f.bg,overflow:'hidden',justifyContent:'center',paddingHorizontal:20,transform:[{scale:pressed?.98:1}]})}>
-  <View pointerEvents="none" style={{position:'absolute',right:-18,top:-26,width:110,height:110,borderRadius:55,backgroundColor:'rgba(255,255,255,.22)'}}/>
-  <View pointerEvents="none" style={{position:'absolute',right:86,bottom:-14,width:34,height:34,borderRadius:17,backgroundColor:'rgba(255,255,255,.18)'}}/>
-  <View pointerEvents="none" style={{position:'absolute',right:26}}><Ionicons name={f.icon} size={30} color={f.ink} style={{opacity:.55}}/></View>
-  <T keep style={{fontSize:17,fontWeight:'700',color:f.ink}}>{f.label}</T>
-  <T keep style={{fontSize:13,color:f.ink,opacity:.72,marginTop:1}}>{f.line}</T>
+/* A feeling as a small glass box: a soft coloured icon and one word. */
+function FeelingBox({f,onPress}){
+ const{P}=useContext(Ctx);
+ return<Pressable accessibilityRole="button" accessibilityLabel={`I’m feeling ${f.label}. ${f.line}`} onPress={onPress} style={({pressed})=>({width:'31.6%',aspectRatio:1,borderRadius:20,backgroundColor:P.card,...FG(P),alignItems:'center',justifyContent:'center',gap:10,paddingHorizontal:6,transform:[{scale:pressed?.96:1}]})}>
+  <View style={{width:46,height:46,borderRadius:23,backgroundColor:P.isDark?tint(f.bg,.28):tint(f.bg,.55),alignItems:'center',justifyContent:'center'}}><Ionicons name={f.icon} size={22} color={P.isDark?mixHex(f.bg,'#FFFFFF',.35):f.ink}/></View>
+  <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.85} style={{fontSize:13,fontWeight:'600',textAlign:'center',letterSpacing:-.1}}>{f.label==='Hurt by others'?'Hurt':f.label}</T>
  </Pressable>
 }
 
@@ -1437,13 +1436,11 @@ function Duas(){
   </Pressable>
 
   <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>How are you feeling?</T>
-  <M style={{fontSize:14,marginTop:2,marginBottom:4}}>Tap a feeling for duas that fit it.</M>
-  {FEELINGS.slice(0,6).map(f=><FeelingCard key={f.id} f={f} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}}/>)}
-  {more&&<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:10}}>{FEELINGS.slice(6).map(f=><Pressable key={f.id} accessibilityRole="button" accessibilityLabel={`I’m feeling ${f.label}. ${f.line}`} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}} style={({pressed})=>({width:'48.5%',height:64,borderRadius:14,backgroundColor:f.bg,overflow:'hidden',flexDirection:'row',alignItems:'center',paddingHorizontal:14,gap:8,transform:[{scale:pressed?.97:1}]})}>
-   <View pointerEvents="none" style={{position:'absolute',right:-22,top:-22,width:70,height:70,borderRadius:35,backgroundColor:'rgba(255,255,255,.22)'}}/>
-   <T keep numberOfLines={1} style={{flex:1,fontSize:15,fontWeight:'700',color:f.ink}}>{f.label}</T><Ionicons name={f.icon} size={20} color={f.ink} style={{opacity:.55}}/>
-  </Pressable>)}</View>}
-  <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setMore(!more)}} style={{marginTop:10,minHeight:46,borderRadius:16,backgroundColor:P.card,...FG(P),alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6}}><T style={{fontSize:14,fontWeight:'600'}}>{more?'Fewer feelings':`More feelings · ${FEELINGS.length-6}`}</T><Ic n={more?'chevron-up':'chevron-down'} s={16} c={P.mut}/></Pressable>
+  <M style={{fontSize:14,marginTop:2}}>Tap a feeling for duas that fit it.</M>
+  <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:12}}>
+   {(more?FEELINGS:FEELINGS.slice(0,9)).map(f=><FeelingBox key={f.id} f={f} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}}/>)}
+  </View>
+  <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setMore(!more)}} style={{marginTop:12,minHeight:44,alignSelf:'center',paddingHorizontal:18,borderRadius:99,backgroundColor:P.card,...FG(P),alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6}}><T style={{fontSize:14,fontWeight:'600'}}>{more?'Show fewer':`All feelings · ${FEELINGS.length}`}</T><Ic n={more?'chevron-up':'chevron-down'} s={16} c={P.mut}/></Pressable>
 
   <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Every day</T>
   <M style={{fontSize:14,marginTop:2}}>The essentials, morning to night.</M>
