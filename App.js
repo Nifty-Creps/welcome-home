@@ -647,6 +647,27 @@ function UnitPhoto({unit}){
  :<View style={{flex:1,backgroundColor:unit?unit.color:'#888',alignItems:'center',justifyContent:'center'}}><Star8 size={36} color="#fff" opacity={.8}/></View>
 }
 
+const PATH_OFFSETS=[0,52,76,52,0,-52,-76,-52];
+function PathNode({state,icon,title,offset,bubble,unit,onPress,guide}){
+ const{P}=useContext(Ctx),reduced=useReducedMotion(),current=state==='current',locked=state==='locked',done=state==='done';
+ const size=current?76:64;
+ return<View style={{alignItems:'center',marginTop:bubble?4:12,width:170,transform:[{translateX:offset}]}}>
+  {bubble&&<View style={{alignItems:'center',marginBottom:6}}>
+   <View style={{backgroundColor:unit.color,borderRadius:12,paddingVertical:7,paddingHorizontal:14}}><T style={{fontSize:13,fontWeight:'800',color:'#fff',letterSpacing:.6}}>{bubble}</T></View>
+   <View style={{width:12,height:12,backgroundColor:unit.color,transform:[{rotate:'45deg'}],marginTop:-7}}/>
+  </View>}
+  <View style={{width:size+18,height:size+18,alignItems:'center',justifyContent:'center'}}>
+   {current&&<A.View pointerEvents="none" style={{position:'absolute',width:size+18,height:size+18,borderRadius:(size+18)/2,borderWidth:4,borderColor:unit.color,opacity:.4,...(reduced?null:{animationName:{from:{opacity:.2,transform:[{scale:.94}]},to:{opacity:.6,transform:[{scale:1.04}]}},animationDuration:'1400ms',animationIterationCount:'infinite',animationDirection:'alternate',animationTimingFunction:EASE_IN_OUT})}}/>}
+   {done&&<View pointerEvents="none" style={{position:'absolute',top:-2,right:2}}><Star8 size={22} color="#D98A1E"/></View>}
+   <Chunky label={`${title}${done?', completed':locked?', locked':', start'}${guide?', practice':''}`} disabled={locked} onPress={onPress} radius={size/2} color={locked?P.soft:unit.color} edge={locked?P.line:unit.edge} style={{width:size,height:size,opacity:1}}>
+    <Ic n={done?'checkmark':locked?'lock-closed':icon} s={current?32:26} c={locked?P.mut:'#fff'}/>
+   </Chunky>
+  </View>
+  <T numberOfLines={2} style={{fontSize:13,lineHeight:17,textAlign:'center',marginTop:4,color:locked?P.mut:P.ink,fontWeight:current?'700':'500'}}>{title}</T>
+  {guide&&!locked&&<M style={{fontSize:12,marginTop:1}}>Practice</M>}
+ </View>
+}
+
 function PathLessonRow({l,unit,s,next,onPress,first}){
  const{P}=useContext(Ctx),fl=findLesson(l.id),d=lessonDone(fl,s),o=lessonOpen(fl,s),isNext=next&&next.id===l.id;
  return<Pressable accessibilityRole="button" accessibilityState={{disabled:!o}} accessibilityLabel={`${l.title}${d?', done':isNext?', up next':!o?', locked':''}`} disabled={!o} onPress={onPress} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderTopWidth:first?0:1,borderColor:P.line}}>
@@ -661,7 +682,7 @@ function PathLessonRow({l,unit,s,next,onPress,first}){
 function UnitCard({x,s,next,open,onToggle,openLesson}){
  const{P}=useContext(Ctx),reduced=useReducedMotion(),{u,ui,doneCount,state}=x,total=u.lessons.length,locked=state==='locked';
  return<View style={{marginTop:14,borderRadius:24,backgroundColor:P.card,overflow:'hidden',opacity:locked?.72:1}}>
-  <Pressable accessibilityRole="button" accessibilityState={{expanded:open,disabled:locked}} disabled={locked} onPress={()=>{haptic.select();onToggle()}} style={{flexDirection:'row',alignItems:'center',gap:16,padding:16,paddingLeft:20}}>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded:open,disabled:locked}} disabled={locked||!onToggle} onPress={()=>{haptic.select();onToggle&&onToggle()}} style={{flexDirection:'row',alignItems:'center',gap:16,padding:16,paddingLeft:20}}>
    <View style={{flex:1}}>
    <M style={{fontSize:12,fontWeight:'700',letterSpacing:.6}}>UNIT {ui+1}</M>
    <T style={{fontSize:18,fontWeight:'700',marginTop:3}}>{u.title}</T>
@@ -683,24 +704,15 @@ function UnitCard({x,s,next,open,onToggle,openLesson}){
 function LearnPath(){
  const{P,s,now,openLesson}=useContext(Ctx),reduced=useReducedMotion();
  const next=FLAT.find(l=>!lessonDone(l,s)&&lessonOpen(l,s));
- const[topicsOpen,setTopicsOpen]=useState(false),[openUnit,setOpenUnit]=useState(next?next.unit.id:null);
+ const[topicsOpen,setTopicsOpen]=useState(false),[openUnit,setOpenUnit]=useState(null);
  const doneTotal=FLAT.filter(l=>lessonDone(l,s)).length;
  const streak=streakOf(s.days,now),learnedToday=(s.days||[]).includes(dayKey(new Date(now)));
  const openTopic=slug=>Linking.openURL(`https://www.revertguide.com/en/topics${slug?`/${slug}`:''}`).catch(()=>Alert.alert('Unable to open topic','Please try again.'));
  const units=COURSE.map((u,ui)=>{const doneCount=u.lessons.filter(l=>lessonDone(l,s)).length,open=u.lessons.some(l=>lessonOpen(findLesson(l.id),s));return{u,ui,doneCount,state:doneCount===u.lessons.length?'done':open?'active':'locked'}});
- const hero=next&&next.unit;
  return<View>
-  {!next&&<T style={{fontSize:22,fontWeight:'700'}}>You’ve finished the path</T>}
-  {next?<Pressable accessibilityRole="button" accessibilityLabel={`Start ${next.title}, ${next.min} minutes`} onPress={()=>{haptic.tap();openLesson(next.id)}} style={({pressed})=>({marginTop:14,alignItems:'center',transform:[{scale:pressed?.98:1}]})}>
-   <View style={{width:'84%',maxWidth:330,aspectRatio:1,borderRadius:18,overflow:'hidden',shadowColor:'#30231c',shadowOpacity:.12,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:4}}>
-    <UnitPhoto unit={hero}/>
-    <View style={{position:'absolute',left:12,bottom:12,flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'rgba(30,38,30,.72)',borderRadius:6,paddingHorizontal:10,paddingVertical:6}}><Ionicons name="play" size={13} color="#fff"/><T keep style={{color:'#fff',fontSize:13,fontWeight:'600'}}>{next.min} min</T></View>
-   </View>
-   <T style={{fontSize:13,fontWeight:'600',color:P.clay,marginTop:18}}>Up next · Unit {next.ui+1}</T>
-   <T style={{fontSize:24,lineHeight:30,fontWeight:'600',textAlign:'center',marginTop:4,paddingHorizontal:12}}>{next.title}</T>
-   <M style={{fontSize:14,marginTop:4}}>{hero.title} · {next.kind==='guide'?'Guide':'Lesson'}</M>
-  </Pressable>
-  :<View style={{marginTop:12,borderRadius:22,backgroundColor:P.card,padding:20,flexDirection:'row',alignItems:'center',gap:14}}><Star8 size={34} color="#D98A1E"/><M style={{flex:1,fontSize:14,lineHeight:20}}>Open any unit below to revisit a lesson.</M></View>}
+  <T style={{fontSize:28,lineHeight:34,fontWeight:'700'}}>{next?'Grow in faith':'You’ve finished the path'}</T>
+  <M style={{fontSize:15,marginTop:2}}>{doneTotal} of {FLAT.length} lessons · no rush</M>
+  {!next&&<View style={{marginTop:12,borderRadius:22,backgroundColor:P.card,padding:20,flexDirection:'row',alignItems:'center',gap:14}}><Star8 size={34} color="#D98A1E"/><M style={{flex:1,fontSize:14,lineHeight:20}}>Open any unit below to revisit a lesson.</M></View>}
 
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -710,10 +722,12 @@ function LearnPath(){
    <WeekRhythm days={s.days} now={now}/>
   </View>
 
-  <View style={{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',marginTop:32}}>
-   <T style={{fontSize:22,fontWeight:'700'}}>Your path</T><M style={{fontSize:13}}>{doneTotal} of {FLAT.length} lessons</M>
+  {units.map(x=>x.state==='active'?<View key={x.u.id} style={{marginTop:14}}>
+   <UnitCard x={x} s={s} next={next} open={false} onToggle={null} openLesson={openLesson}/>
+   <View style={{alignItems:'center',paddingTop:14,paddingBottom:8}}>{x.u.lessons.map(l=>{const fl=findLesson(l.id),d=lessonDone(fl,s),o=lessonOpen(fl,s),isNext=next&&next.id===l.id,st=d?'done':o?(isNext?'current':'open'):'locked';
+    return<PathNode key={l.id} state={st} icon={l.icon} title={l.title} offset={PATH_OFFSETS[(x.ui*3+x.u.lessons.indexOf(l))%PATH_OFFSETS.length]} bubble={isNext?'START':null} unit={x.u} guide={l.kind==='guide'} onPress={()=>openLesson(l.id)}/>})}</View>
   </View>
-  {units.map(x=><UnitCard key={x.u.id} x={x} s={s} next={next} open={openUnit===x.u.id} onToggle={()=>setOpenUnit(openUnit===x.u.id?null:x.u.id)} openLesson={openLesson}/>)}
+  :<UnitCard key={x.u.id} x={x} s={s} next={next} open={openUnit===x.u.id} onToggle={()=>setOpenUnit(openUnit===x.u.id?null:x.u.id)} openLesson={openLesson}/>)}
 
   <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:32,padding:16,borderRadius:22,backgroundColor:P.card}}>
    <View style={{width:40,height:40,borderRadius:20,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n="library-outline" s={19} c={P.clay}/></View>
