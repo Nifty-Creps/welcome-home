@@ -1408,12 +1408,13 @@ function DuaSheet({open,close}){
  </Modal>
 }
 
-/* A feeling as a small glass box: a soft coloured icon and one word. */
+/* A feeling as a soft colour card with words only: "I am feeling" and the feeling, like islamestic's cards. */
 function FeelingBox({f,onPress}){
- const{P}=useContext(Ctx);
- return<Pressable accessibilityRole="button" accessibilityLabel={`I’m feeling ${f.label}. ${f.line}`} onPress={onPress} style={({pressed})=>({width:'31.6%',aspectRatio:1,borderRadius:20,backgroundColor:P.card,...FG(P),alignItems:'center',justifyContent:'center',gap:10,paddingHorizontal:6,transform:[{scale:pressed?.96:1}]})}>
-  <View style={{width:46,height:46,borderRadius:23,backgroundColor:P.isDark?tint(f.bg,.28):tint(f.bg,.55),alignItems:'center',justifyContent:'center'}}><Ionicons name={f.icon} size={22} color={P.isDark?mixHex(f.bg,'#FFFFFF',.35):f.ink}/></View>
-  <T numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.85} style={{fontSize:13,fontWeight:'600',textAlign:'center',letterSpacing:-.1}}>{f.label==='Hurt by others'?'Hurt':f.label}</T>
+ const{P}=useContext(Ctx),bg=P.isDark?mixHex(f.bg,'#111C1B',.5):mixHex(f.bg,'#FFFFFF',.25),ink=P.isDark?'#FBF7F2':f.ink;
+ return<Pressable accessibilityRole="button" accessibilityLabel={`I’m feeling ${f.label}. ${f.line}`} onPress={onPress} style={({pressed})=>({width:'48.4%',aspectRatio:1.55,borderRadius:18,backgroundColor:bg,overflow:'hidden',borderWidth:1,borderColor:P.isDark?'rgba(255,255,255,.06)':'rgba(255,255,255,.7)',justifyContent:'flex-end',padding:14,transform:[{scale:pressed?.97:1}]})}>
+  <View pointerEvents="none" style={{position:'absolute',right:-28,top:-28,width:96,height:96,borderRadius:48,backgroundColor:'rgba(255,255,255,.18)'}}/>
+  <T keep style={{fontSize:12,fontWeight:'600',color:ink,opacity:.72}}>I am feeling</T>
+  <T keep numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={{fontSize:20,lineHeight:25,fontWeight:'700',color:ink}}>{f.label==='Hurt by others'?'Hurt':f.label}</T>
  </Pressable>
 }
 
@@ -1438,7 +1439,7 @@ function Duas(){
   <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>How are you feeling?</T>
   <M style={{fontSize:14,marginTop:2}}>Tap a feeling for duas that fit it.</M>
   <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:10,marginTop:12}}>
-   {(more?FEELINGS:FEELINGS.slice(0,9)).map(f=><FeelingBox key={f.id} f={f} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}}/>)}
+   {(more?FEELINGS:FEELINGS.slice(0,8)).map(f=><FeelingBox key={f.id} f={f} onPress={()=>{haptic.tap();setSheet({kind:'feeling',item:f})}}/>)}
   </View>
   <Pressable accessibilityRole="button" onPress={()=>{haptic.select();setMore(!more)}} style={{marginTop:12,minHeight:44,alignSelf:'center',paddingHorizontal:18,borderRadius:99,backgroundColor:P.card,...FG(P),alignItems:'center',justifyContent:'center',flexDirection:'row',gap:6}}><T style={{fontSize:14,fontWeight:'600'}}>{more?'Show fewer':`All feelings · ${FEELINGS.length}`}</T><Ic n={more?'chevron-up':'chevron-down'} s={16} c={P.mut}/></Pressable>
 
