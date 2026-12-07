@@ -35,7 +35,12 @@ const THEMES={
  quran:{dark:{shade:'#13202A',accent:'#D9A75A'},light:{shade:'#F2EFE7',ink:'#16242B',accent:'#2F6150'}},
 };
 const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));return`rgba(${n[0]},${n[1]},${n[2]},${a})`};
-const makeP=(tab,mode)=>{const t=(THEMES[tab]||THEMES.home)[mode];
+/* Flat tabs: no photo and no glass. A plain warm page with soft solid cards, like a quiet reading room. */
+const FLAT_TABS=['learn'];
+const FLATP={
+ light:{isDark:false,glass:false,flat:true,bg:'#FFFCF8',shade:'#FFFCF8',card:'#F6F1EB',soft:'#EEE7DF',line:'rgba(43,39,36,.08)',ink:'#2B2724',mut:'#716861',clay:'#B4532F',dk:'#2B2724',dkt:'#fff',tab:'#FFFCF8',seg:'#F1EBE4',segOn:'#FFFFFF'},
+ dark:{isDark:true,glass:false,flat:true,bg:'#191715',shade:'#191715',card:'#24211E',soft:'#2E2A26',line:'rgba(255,255,255,.07)',ink:'#F5EFE8',mut:'rgba(245,239,232,.68)',clay:'#E8946A',dk:'#F5EFE8',dkt:'#191715',tab:'#191715',seg:'#24211E',segOn:'#3A3531'}};
+const makeP=(tab,mode)=>{if(FLAT_TABS.includes(tab))return FLATP[mode];const t=(THEMES[tab]||THEMES.home)[mode];
  if(mode==='dark')return{isDark:true,glass:true,bg:t.shade,shade:t.shade,card:'rgba(255,255,255,.10)',line:'rgba(255,255,255,.15)',soft:'rgba(255,255,255,.11)',ink:'#FBF7F2',mut:'rgba(251,247,242,.8)',clay:t.accent,dk:'#FBF7F2',dkt:t.shade,tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)'};
  return{isDark:false,glass:true,bg:t.shade,shade:t.shade,card:'rgba(255,255,255,.66)',line:rgba(t.ink,.10),soft:rgba(t.ink,.06),ink:t.ink,mut:rgba(t.ink,.78),clay:t.accent,dk:t.ink,dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.55)'}};
 const SERIF=Platform.select({ios:'Georgia',android:'serif',web:'Georgia',default:'serif'});
@@ -182,7 +187,7 @@ const STARS=Array.from({length:34},(_,i)=>[(i*97)%400,(i*53)%150+6,((i*31)%10)/1
 /* Full-screen backdrop: the tab's photo fills the screen under a shade tinted to the photo,
    drifts very slowly, moves at a quarter of scroll speed and darkens as you read down. */
 /* Tabs with long lists: the photo stays in the header and the page below is a plain, quiet colour. */
-const CALM_TABS=['learn'];
+const CALM_TABS=[];
 const SHADE={home:'#0E2226',prayer:'#211A2E',learn:'#141D1A',quran:'#13202A'};
 function Backdrop({tab,sy}){
  const{P}=useContext(Ctx),reduced=useReducedMotion(),photo=SCENE_PHOTOS[tab]||SCENE_PHOTOS.home,shade=P.shade,dk=P.isDark,calm=CALM_TABS.includes(tab);
@@ -265,8 +270,8 @@ function App(){
  const V={home:Home,prayer:Prayer,learn:Learn,quran:Quran}[tab]||Home;
  const tabs=[['home','Home'],['prayer','Prayer'],['learn','Learn'],['quran','Quran']];const askOpen=tab==='learn'&&learnView==='questions';
  return<Ctx.Provider value={c}><View style={{flex:1,backgroundColor:P.bg}}><StatusBar barStyle={dark?'light-content':'dark-content'}/>
-  <Backdrop tab={tab} sy={sy}/>
-  <A.ScrollView key={tab} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:ins.top+Math.round(Math.min(250,Math.max(150,winH*.3)))}}><GlassCtx.Provider value={P.isDark}><V/></GlassCtx.Provider></View></A.ScrollView>
+  {!P.flat&&<Backdrop tab={tab} sy={sy}/>}
+  <A.ScrollView key={tab} onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={{paddingBottom:askOpen?170:110}} showsVerticalScrollIndicator={false}><View style={{width:'100%',maxWidth:600,alignSelf:'center',paddingHorizontal:18,paddingTop:P.flat?ins.top+14:ins.top+Math.round(Math.min(250,Math.max(150,winH*.3)))}}><GlassCtx.Provider value={P.isDark&&!P.flat}><V/></GlassCtx.Provider></View></A.ScrollView>
   <View style={{position:'absolute',bottom:0,left:0,right:0,flexDirection:'row',backgroundColor:P.bg,borderTopWidth:1,borderColor:P.line,paddingTop:10,paddingBottom:Math.max(ins.bottom,12)+8,backgroundColor:P.tab,...GLASS}}>
    {tabs.map(t=>{const color=tab===t[0]?P.clay:navMuted;const icon=t[0]==='home'?'home':'book-open';return <Pressable key={t[0]} accessibilityRole="tab" accessibilityState={{selected:tab===t[0]}} onPress={()=>setTab(t[0])} style={{flex:1,alignItems:'center',gap:4,minHeight:44}}>{t[0]==='prayer'?<MosqueIcon size={22} color={color}/>:t[0]==='quran'?<QuranIcon size={22} color={color}/>:<Feather name={icon} size={22} color={color}/>}<T raw style={{fontSize:11,lineHeight:13,color,fontWeight:tab===t[0]?'700':'500',letterSpacing:.2}}>{t[1]}</T></Pressable>})}</View>
   {askOpen&&<Pressable accessibilityRole="button" onPress={()=>setQuestionForm(true)} style={{position:'absolute',right:18,bottom:78+ins.bottom,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:P.clay,borderRadius:99,paddingVertical:13,paddingHorizontal:19,shadowColor:'#30231c',shadowOpacity:.2,shadowRadius:8,shadowOffset:{width:0,height:4},elevation:4}}><Ic n="add" s={18} c="#fff"/><T style={{color:'#fff',fontSize:13,fontWeight:'600'}}>Ask a question</T></Pressable>}
@@ -432,7 +437,6 @@ const LEARN_TOPICS=[
  ['thinking-about-islam','Thinking about Islam?','A gentle first look at Islam and what saying the Shahada involves.']
 ];
 // Each unit on the path. Guide units open the full-screen lesson; reading units open the lesson player.
-const PATH_OFFSETS=[0,52,76,52,0,-52,-76,-52];
 const OK_GREEN='#3E7B3A',OK_EDGE='#2B5828',NO_RED='#B5482F',NO_EDGE='#86331F';
 const dayKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const withToday=days=>{const k=dayKey(new Date()),list=days||[];return list.includes(k)?list:[...list,k].slice(-120)};
@@ -457,7 +461,7 @@ function LearnSegments(){
  const{P,learnView,setLearnView}=useContext(Ctx);
  const items=[['path','Path','map-outline'],['duas','Duas','hand-left-outline'],['watch','Watch','play-circle-outline'],['questions','Ask','chatbubbles-outline']];
  return<View accessibilityRole="tablist" style={[{flexDirection:'row',backgroundColor:P.seg,borderRadius:99,padding:4,marginBottom:22},P.glass&&GLASS]}>
-  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?P.card:'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
+  {items.map(([id,label,icon])=>{const on=learnView===id;return<Pressable key={id} accessibilityRole="tab" accessibilityState={{selected:on}} onPress={()=>{if(!on)haptic.select();setLearnView(id)}} style={{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,minHeight:42,borderRadius:99,backgroundColor:on?(P.segOn||P.card):'transparent',shadowColor:'#30231c',shadowOpacity:on?.08:0,shadowRadius:6,shadowOffset:{width:0,height:2}}}>
    <T numberOfLines={1} style={{fontSize:14,fontWeight:on?'600':'500',color:on?P.ink:P.mut}}>{label}</T>
   </Pressable>})}
  </View>
@@ -614,6 +618,7 @@ function CourseView({open,close}){
 function Learn(){
  const{learnView}=useContext(Ctx);
  return<View style={{paddingTop:4}}>
+  <T style={{fontSize:17,fontWeight:'700',textAlign:'center',marginBottom:16}}>Learn</T>
   <LearnSegments/>
   {learnView==='duas'?<Duas/>:learnView==='watch'?<Watch/>:learnView==='questions'?<Questions embedded/>:<LearnPath/>}
  </View>
@@ -636,77 +641,66 @@ function Chunky({color,edge,onPress,disabled,style,children,label,radius=18}){
   style={({pressed})=>[{backgroundColor:color,borderRadius:radius,borderBottomWidth:pressed?1:5,borderColor:edge,marginTop:pressed?4:0,marginBottom:pressed?0:0,alignItems:'center',justifyContent:'center',opacity:disabled?.45:1},style]}>{children}</Pressable>
 }
 
-function PathNode({state,icon,title,offset,bubble,unit,onPress,guide}){
- const{P}=useContext(Ctx),reduced=useReducedMotion(),current=state==='current',locked=state==='locked',done=state==='done';
- const size=current?76:64;
- return<View style={{alignItems:'center',marginTop:bubble?4:12,width:170,transform:[{translateX:offset}]}}>
-  {bubble&&<View style={{alignItems:'center',marginBottom:6}}>
-   <View style={{backgroundColor:unit.color,borderRadius:12,paddingVertical:7,paddingHorizontal:14}}><T style={{fontSize:13,fontWeight:'800',color:'#fff',letterSpacing:.6}}>{bubble}</T></View>
-   <View style={{width:12,height:12,backgroundColor:unit.color,transform:[{rotate:'45deg'}],marginTop:-7}}/>
-  </View>}
-  <View style={{width:size+18,height:size+18,alignItems:'center',justifyContent:'center'}}>
-   {current&&<A.View pointerEvents="none" style={{position:'absolute',width:size+18,height:size+18,borderRadius:(size+18)/2,borderWidth:4,borderColor:unit.color,opacity:.4,...(reduced?null:{animationName:{from:{opacity:.2,transform:[{scale:.94}]},to:{opacity:.6,transform:[{scale:1.04}]}},animationDuration:'1400ms',animationIterationCount:'infinite',animationDirection:'alternate',animationTimingFunction:EASE_IN_OUT})}}/>}
-   {done&&<View pointerEvents="none" style={{position:'absolute',top:-2,right:2}}><Star8 size={22} color="#D98A1E"/></View>}
-   <Chunky label={`${title}${done?', completed':locked?', locked':', start'}${guide?', practice':''}`} disabled={locked} onPress={onPress} radius={size/2} color={locked?P.soft:unit.color} edge={locked?P.line:unit.edge} style={{width:size,height:size,opacity:1}}>
-    <Ic n={done?'checkmark':locked?'lock-closed':icon} s={current?32:26} c={locked?P.mut:'#fff'}/>
-   </Chunky>
-  </View>
-  <T numberOfLines={2} style={{fontSize:13,lineHeight:17,textAlign:'center',marginTop:4,color:locked?P.mut:P.ink,fontWeight:current?'700':'500'}}>{title}</T>
-  {guide&&!locked&&<M style={{fontSize:12,marginTop:1}}>Practice</M>}
- </View>
+/* A unit's own photo, used as clean artwork: always on its own, never with words on top. */
+function UnitPhoto({unit}){
+ return unit&&unit.image?<Image source={unit.image} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%'}}/>
+ :<View style={{flex:1,backgroundColor:unit?unit.color:'#888',alignItems:'center',justifyContent:'center'}}><Star8 size={36} color="#fff" opacity={.8}/></View>
 }
 
-function UnitBanner({unit,index,doneCount}){
- const{P}=useContext(Ctx),total=unit.lessons.length;
- return<Card style={{marginTop:0,padding:14,borderRadius:22,flexDirection:'row',alignItems:'center',gap:14}}>
-  <View style={{width:64,height:64,borderRadius:16,overflow:'hidden',backgroundColor:unit.color,alignItems:'center',justifyContent:'center'}}>
-   {unit.image?<Image source={unit.image} accessible={false} resizeMode="cover" style={{width:'100%',height:'100%'}}/>:<Star8 size={30} color="#fff" opacity={.85}/>}
+function PathLessonRow({l,unit,s,next,onPress,first}){
+ const{P}=useContext(Ctx),fl=findLesson(l.id),d=lessonDone(fl,s),o=lessonOpen(fl,s),isNext=next&&next.id===l.id;
+ return<Pressable accessibilityRole="button" accessibilityState={{disabled:!o}} accessibilityLabel={`${l.title}${d?', done':isNext?', up next':!o?', locked':''}`} disabled={!o} onPress={onPress} style={{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:12,borderTopWidth:first?0:1,borderColor:P.line}}>
+  <View style={{width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center',backgroundColor:d||isNext?unit.color:P.soft}}>
+   <Ic n={d?'checkmark':isNext?'play':o?l.icon||'ellipse-outline':'lock-closed'} s={d?17:15} c={d||isNext?'#fff':P.mut}/>
   </View>
-  <View style={{flex:1}}>
-   <T style={{fontSize:12,fontWeight:'700',letterSpacing:1,textTransform:'uppercase',color:P.clay}}>Unit {index+1}</T>
-   <T serif style={{fontSize:21,lineHeight:26,marginTop:2}}>{unit.title}</T>
-   <View style={{flexDirection:'row',alignItems:'center',gap:10,marginTop:8}}>
-    <View style={{flex:1,height:5,borderRadius:3,backgroundColor:P.line,overflow:'hidden'}}><View style={{width:`${doneCount/total*100}%`,height:5,borderRadius:3,backgroundColor:P.clay}}/></View>
-    <M style={{fontSize:13,fontWeight:'600'}}>{doneCount}/{total}</M>
-   </View>
-  </View>
- </Card>
-}
-
-/* One quiet row for a unit that is finished or not open yet */
-function UnitRow({unit,index,state,doneCount,onPress,last,expanded}){
- const{P}=useContext(Ctx),locked=state==='locked',total=unit.lessons.length;
- return<Pressable accessibilityRole="button" accessibilityState={{disabled:locked,expanded}} disabled={locked} onPress={onPress} style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:13,paddingHorizontal:14,borderBottomWidth:last?0:1,borderColor:P.line}}>
-  <View style={{width:40,height:40,borderRadius:13,alignItems:'center',justifyContent:'center',backgroundColor:locked?P.soft:unit.color}}>
-   {locked?<T style={{fontSize:15,fontWeight:'700',color:P.mut}}>{index+1}</T>:<Ic n="checkmark" s={20} c="#fff"/>}
-  </View>
-  <View style={{flex:1}}>
-   <T style={{fontSize:15,fontWeight:'600',color:locked?P.mut:P.ink}} numberOfLines={1}>{unit.title}</T>
-   <M style={{fontSize:13,marginTop:1}}>{locked?`${total} lessons`:`${doneCount} of ${total} done`}</M>
-  </View>
-  <Ic n={locked?'lock-closed-outline':expanded?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
+  <View style={{flex:1}}><T style={{fontSize:15,fontWeight:isNext?'700':'500',color:o?P.ink:P.mut}} numberOfLines={2}>{l.title}</T>{l.min?<M style={{fontSize:12,marginTop:1}}>{l.kind==='guide'?'Guide':'Lesson'} · {l.min} min</M>:null}</View>
+  {isNext&&<T style={{fontSize:12,fontWeight:'700',color:P.clay}}>UP NEXT</T>}
  </Pressable>
+}
+
+function UnitCard({x,s,next,open,onToggle,openLesson}){
+ const{P}=useContext(Ctx),reduced=useReducedMotion(),{u,ui,doneCount,state}=x,total=u.lessons.length,locked=state==='locked';
+ return<View style={{marginTop:14,borderRadius:24,backgroundColor:P.card,overflow:'hidden',opacity:locked?.72:1}}>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded:open,disabled:locked}} disabled={locked} onPress={()=>{haptic.select();onToggle()}} style={{flexDirection:'row',alignItems:'center',gap:16,padding:16,paddingLeft:20}}>
+   <View style={{flex:1}}>
+   <M style={{fontSize:12,fontWeight:'700',letterSpacing:.6}}>UNIT {ui+1}</M>
+   <T style={{fontSize:18,fontWeight:'700',marginTop:3}}>{u.title}</T>
+   <M style={{fontSize:14,lineHeight:20,marginTop:3}}>{u.sub}</M>
+   <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:10}}>
+    {locked?<><Ic n="lock-closed-outline" s={13} c={P.mut}/><M style={{fontSize:13}}>{total} lessons</M></>
+    :state==='done'?<><Ic n="checkmark-circle" s={15} c={u.color}/><M style={{fontSize:13,fontWeight:'600'}}>Complete</M></>
+    :<M style={{fontSize:13,fontWeight:'600'}}>{doneCount} of {total} lessons</M>}
+   </View>
+   </View>
+   <View style={{width:92,height:92,borderRadius:16,overflow:'hidden'}}><UnitPhoto unit={u}/></View>
+  </Pressable>
+  {open&&<A.View style={[{paddingHorizontal:20,paddingBottom:8},enter(reduced,220,6)]}>
+   {u.lessons.map((l,i)=><PathLessonRow key={l.id} l={l} unit={u} s={s} next={next} first={i===0} onPress={()=>openLesson(l.id)}/>)}
+  </A.View>}
+ </View>
 }
 
 function LearnPath(){
  const{P,s,now,openLesson}=useContext(Ctx),reduced=useReducedMotion();
- const[topicsOpen,setTopicsOpen]=useState(false),[openDone,setOpenDone]=useState(null);
+ const next=FLAT.find(l=>!lessonDone(l,s)&&lessonOpen(l,s));
+ const[topicsOpen,setTopicsOpen]=useState(false),[openUnit,setOpenUnit]=useState(next?next.unit.id:null);
  const doneTotal=FLAT.filter(l=>lessonDone(l,s)).length;
  const streak=streakOf(s.days,now),learnedToday=(s.days||[]).includes(dayKey(new Date(now)));
- const next=FLAT.find(l=>!lessonDone(l,s)&&lessonOpen(l,s));
  const openTopic=slug=>Linking.openURL(`https://www.revertguide.com/en/topics${slug?`/${slug}`:''}`).catch(()=>Alert.alert('Unable to open topic','Please try again.'));
  const units=COURSE.map((u,ui)=>{const doneCount=u.lessons.filter(l=>lessonDone(l,s)).length,open=u.lessons.some(l=>lessonOpen(findLesson(l.id),s));return{u,ui,doneCount,state:doneCount===u.lessons.length?'done':open?'active':'locked'}});
- const done=units.filter(x=>x.state==='done'),active=units.filter(x=>x.state==='active'),locked=units.filter(x=>x.state==='locked');
- let offsetIndex=0;
- const nodes=(u)=><View style={{alignItems:'center',paddingTop:10,paddingBottom:6}}>
-  {u.lessons.map(l=>{
-   const fl=findLesson(l.id),d=lessonDone(fl,s),o=lessonOpen(fl,s),state=d?'done':o?'current':'locked',isNext=next&&next.id===l.id;
-   return<PathNode key={l.id} state={state==='current'&&!isNext?'open':state} icon={l.icon} title={l.title} offset={PATH_OFFSETS[offsetIndex++%PATH_OFFSETS.length]} bubble={isNext?'START':null} unit={u} guide={l.kind==='guide'} onPress={()=>openLesson(l.id)}/>
-  })}
- </View>;
+ const hero=next&&next.unit;
  return<View>
-  <T serif style={{fontSize:32,lineHeight:38}}>Grow in faith</T>
-  <M style={{fontSize:15,marginTop:2}}>{doneTotal} of {FLAT.length} lessons · no rush</M>
+  {!next&&<T style={{fontSize:22,fontWeight:'700'}}>You’ve finished the path</T>}
+  {next?<Pressable accessibilityRole="button" accessibilityLabel={`Start ${next.title}, ${next.min} minutes`} onPress={()=>{haptic.tap();openLesson(next.id)}} style={({pressed})=>({marginTop:14,alignItems:'center',transform:[{scale:pressed?.98:1}]})}>
+   <View style={{width:'84%',maxWidth:330,aspectRatio:1,borderRadius:18,overflow:'hidden',shadowColor:'#30231c',shadowOpacity:.12,shadowRadius:18,shadowOffset:{width:0,height:10},elevation:4}}>
+    <UnitPhoto unit={hero}/>
+    <View style={{position:'absolute',left:12,bottom:12,flexDirection:'row',alignItems:'center',gap:6,backgroundColor:'rgba(30,38,30,.72)',borderRadius:6,paddingHorizontal:10,paddingVertical:6}}><Ionicons name="play" size={13} color="#fff"/><T keep style={{color:'#fff',fontSize:13,fontWeight:'600'}}>{next.min} min</T></View>
+   </View>
+   <T style={{fontSize:13,fontWeight:'600',color:P.clay,marginTop:18}}>Up next · Unit {next.ui+1}</T>
+   <T style={{fontSize:24,lineHeight:30,fontWeight:'600',textAlign:'center',marginTop:4,paddingHorizontal:12}}>{next.title}</T>
+   <M style={{fontSize:14,marginTop:4}}>{hero.title} · {next.kind==='guide'?'Guide':'Lesson'}</M>
+  </Pressable>
+  :<View style={{marginTop:12,borderRadius:22,backgroundColor:P.card,padding:20,flexDirection:'row',alignItems:'center',gap:14}}><Star8 size={34} color="#D98A1E"/><M style={{flex:1,fontSize:14,lineHeight:20}}>Open any unit below to revisit a lesson.</M></View>}
 
   <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginTop:16}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
@@ -716,33 +710,17 @@ function LearnPath(){
    <WeekRhythm days={s.days} now={now}/>
   </View>
 
-  {done.length>0&&<Card style={{padding:0,marginTop:22,borderRadius:22,overflow:'hidden'}}>
-   {done.map((x,i)=><View key={x.u.id}>
-    <UnitRow unit={x.u} index={x.ui} state="done" doneCount={x.doneCount} expanded={openDone===x.u.id} last={i===done.length-1&&openDone!==x.u.id} onPress={()=>setOpenDone(openDone===x.u.id?null:x.u.id)}/>
-    {openDone===x.u.id&&<A.View style={enter(reduced,240,8)}>{nodes(x.u)}</A.View>}
-   </View>)}
-  </Card>}
+  <View style={{flexDirection:'row',alignItems:'baseline',justifyContent:'space-between',marginTop:32}}>
+   <T style={{fontSize:22,fontWeight:'700'}}>Your path</T><M style={{fontSize:13}}>{doneTotal} of {FLAT.length} lessons</M>
+  </View>
+  {units.map(x=><UnitCard key={x.u.id} x={x} s={s} next={next} open={openUnit===x.u.id} onToggle={()=>setOpenUnit(openUnit===x.u.id?null:x.u.id)} openLesson={openLesson}/>)}
 
-  {active.map(x=><View key={x.u.id} style={{marginTop:22}}>
-   <UnitBanner unit={x.u} index={x.ui} doneCount={x.doneCount}/>
-   {nodes(x.u)}
-  </View>)}
-
-  {!next&&<View style={{alignItems:'center',paddingVertical:28}}><Star8 size={40} color="#D98A1E"/><T serif style={{fontSize:22,marginTop:8}}>You’ve finished the path</T><M style={{fontSize:14,textAlign:'center',marginTop:4}}>Open any unit above to revisit a lesson.</M></View>}
-
-  {locked.length>0&&<>
-   <Label style={{marginTop:26,marginBottom:10}}>Coming up</Label>
-   <Card style={{padding:0,marginTop:0,borderRadius:22,overflow:'hidden'}}>
-    {locked.map((x,i)=><UnitRow key={x.u.id} unit={x.u} index={x.ui} state="locked" last={i===locked.length-1}/>)}
-   </Card>
-  </>}
-
-  <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:26,padding:14,borderRadius:22,backgroundColor:P.soft}}>
-   <View style={{width:40,height:40,borderRadius:13,backgroundColor:P.card,alignItems:'center',justifyContent:'center'}}><Ic n="library-outline" s={19} c={P.clay}/></View>
-   <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'600'}}>Keep exploring</T><M style={{fontSize:13}}>{LEARN_TOPICS.length} guides from Revert Guide</M></View>
+  <Pressable accessibilityRole="button" accessibilityState={{expanded:topicsOpen}} onPress={()=>setTopicsOpen(!topicsOpen)} style={{flexDirection:'row',alignItems:'center',gap:14,marginTop:32,padding:16,borderRadius:22,backgroundColor:P.card}}>
+   <View style={{width:40,height:40,borderRadius:20,backgroundColor:P.soft,alignItems:'center',justifyContent:'center'}}><Ic n="library-outline" s={19} c={P.clay}/></View>
+   <View style={{flex:1}}><T style={{fontSize:15,fontWeight:'700'}}>Keep exploring</T><M style={{fontSize:13}}>{LEARN_TOPICS.length} guides from Revert Guide</M></View>
    <Ic n={topicsOpen?'chevron-up':'chevron-down'} s={17} c={P.mut}/>
   </Pressable>
-  {topicsOpen&&<A.View style={enter(reduced,220,6)}><Card style={{paddingVertical:0,paddingHorizontal:14,marginTop:10,borderRadius:22}}>
+  {topicsOpen&&<A.View style={enter(reduced,220,6)}><Card style={{paddingVertical:0,paddingHorizontal:16,marginTop:10,borderRadius:22,borderWidth:0}}>
    {LEARN_TOPICS.map(([slug,title,description],i)=><Pressable key={slug} accessibilityRole="link" onPress={()=>openTopic(slug)} style={{flexDirection:'row',alignItems:'center',gap:10,paddingVertical:13,borderTopWidth:i?1:0,borderColor:P.line}}>
     <View style={{flex:1}}><T style={{fontSize:14,fontWeight:'600'}}>{title}</T><M style={{fontSize:13,lineHeight:18,marginTop:2}}>{description}</M></View><Ic n="open-outline" s={16} c={P.mut}/>
    </Pressable>)}
@@ -751,7 +729,6 @@ function LearnPath(){
   <M style={{textAlign:'center',fontSize:12,lineHeight:18,marginTop:22,paddingHorizontal:16,marginBottom:8}}>Lessons follow mainstream Sunni teaching. Where schools differ, follow your local mosque.</M>
  </View>
 }
-
 
 /* ---------- Onboarding: six calm steps over the photo backdrops ---------- */
 const JOURNEY=[
