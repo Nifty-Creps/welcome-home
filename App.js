@@ -1810,10 +1810,12 @@ function SalahArticle({pn,finish,close}){
      <T serif style={{fontSize:50,lineHeight:56,color:c.ink,marginTop:8,letterSpacing:-.5}}>{name}</T>
      <T serif style={{fontSize:19,lineHeight:28,fontStyle:'italic',color:c.mut,marginTop:10,textAlign:'center'}}>{meta.when}. {words} units.</T>
     </View>
-    {/* Prayer switcher */}
-    <View accessibilityRole="tablist" style={{flexDirection:'row',marginHorizontal:pad,marginTop:32,padding:5,borderRadius:99,backgroundColor:c.tint}}>
-     {ORDER.map(p=>{const on=p===name;return<Pressable key={p} accessibilityRole="tab" accessibilityState={{selected:on}} accessibilityLabel={`${p}, ${RK[p]} units`} onPress={()=>switchTo(p)} style={{flex:1,height:44,borderRadius:99,alignItems:'center',justifyContent:'center',backgroundColor:on?c.button:'transparent'}}>
-      <T style={{fontSize:14,fontWeight:on?'600':'500',color:on?c.buttonText:c.ink}}>{p}</T>
+    {/* Prayer switcher: names with one dot per unit, a hairline underline for the chosen prayer */}
+    <View accessibilityRole="tablist" style={{flexDirection:'row',marginHorizontal:pad,marginTop:36,borderBottomWidth:1,borderColor:c.line}}>
+     {ORDER.map(p=>{const on=p===name;return<Pressable key={p} accessibilityRole="tab" accessibilityState={{selected:on}} accessibilityLabel={`${p}, ${RK[p]} units`} onPress={()=>switchTo(p)} style={{flex:1,alignItems:'center',paddingTop:6,paddingBottom:14,gap:9}}>
+      <T style={{fontSize:14,fontWeight:on?'600':'400',color:on?c.ink:c.mut}}>{p}</T>
+      <View style={{flexDirection:'row',gap:4}}>{Array.from({length:RK[p]},(_,k)=><View key={k} style={{width:5,height:5,borderRadius:3,backgroundColor:on?c.accent:c.line}}/>)}</View>
+      <View style={{position:'absolute',bottom:-1,height:2,width:on?28:0,borderRadius:1,backgroundColor:c.accent}}/>
      </Pressable>})}
     </View>
     {/* Map of the prayer */}
