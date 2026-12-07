@@ -1699,7 +1699,7 @@ function SalahSay({c,speak,ar,tr,en,x,style}){
  return<View style={[{marginTop:18,borderRadius:20,backgroundColor:c.tint,overflow:'hidden'},style]}>
   <Pressable accessibilityRole="button" accessibilityLabel={`Hear ${tr}`} onPress={()=>speak(ar)} style={{paddingTop:16,paddingHorizontal:18,paddingBottom:long?12:18}}>
    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',marginBottom:8}}>
-    <T style={{fontSize:10,fontWeight:'700',letterSpacing:1.6,color:c.mut}}>{x?`SAY ${x==='2×'?'TWICE':x==='3×'?'THREE TIMES':x}`:'SAY'}</T>
+    <T style={{fontSize:10,fontWeight:'700',letterSpacing:1.6,color:c.mut}}>{x==='3×'?'SAY THIS THREE TIMES':'SAY'}</T>
     <View style={{flexDirection:'row',alignItems:'center',gap:5}}><Ic n="volume-medium-outline" s={16} c={c.accent}/><T style={{fontSize:12,fontWeight:'600',color:c.accent}}>Listen</T></View>
    </View>
    <T style={{fontSize:tr.length>90?17:20,lineHeight:tr.length>90?27:30,fontWeight:'500',color:c.ink}}>{tr}</T>
@@ -1763,24 +1763,24 @@ function SalahArticle({pn,finish,close}){
  // The repeat rakʿah, as a vertical timeline: thumbnail, move, the words to say.
  const moves=r=>[
   [2,'Stand',r<3?'Recite Al-Fātiḥah, then a short surah':'Recite Al-Fātiḥah only',r<3&&meta.aloud?'Aloud':r>=3&&meta.aloud?'Quietly':null],
-  [4,'Bow',st[4].tr,'3×'],
+  [4,'Bow once',st[4].tr,null,'3×'],
   [5,'Rise','Samiʿa-llāhu liman ḥamidah · Rabbanā wa laka-l-ḥamd'],
-  [6,'Prostrate',st[6].tr,'3×'],
-  [7,'Sit',st[7].tr],
-  [8,'Prostrate again',st[8].tr,'3×']];
+  [6,'First prostration',st[6].tr,null,'3×'],
+  [7,'Sit between the two',st[7].tr],
+  [8,'Second prostration',st[8].tr,null,'3×']];
  const Timeline=({r})=>{const list=moves(r),tw=56,th=68;
   return<View style={{marginTop:32,paddingHorizontal:pad}}>
    <View style={{flexDirection:'row',alignItems:'center',gap:8,marginBottom:20,alignSelf:'center',paddingVertical:8,paddingHorizontal:14,borderRadius:99,backgroundColor:c.tint}}>
     <Ic n="arrow-up" s={14} c={c.accent}/><T style={{fontSize:13,fontWeight:'600',color:c.ink}}>Stand up saying <T style={{fontStyle:'italic',color:c.accent}}>Allāhu akbar</T></T>
    </View>
-   {list.map(([img,move,say,tag],k)=><View key={k} style={{flexDirection:'row',gap:16}}>
+   {list.map(([img,move,say,tag,times],k)=><View key={k} style={{flexDirection:'row',gap:16}}>
     <View style={{alignItems:'center'}}>
      <View style={{width:tw,height:th,borderRadius:14,overflow:'hidden',backgroundColor:c.tint}}><Image source={SALAH_IMAGES[img]} accessibilityLabel={move} resizeMode="cover" style={{position:'absolute',top:0,left:0,width:'100%',height:'100%'}}/></View>
      {k<list.length-1&&<View style={{width:2,flex:1,minHeight:18,backgroundColor:c.line,marginVertical:4}}/>}
     </View>
     <View style={{flex:1,paddingTop:6,paddingBottom:k<list.length-1?22:0}}>
      <View style={{flexDirection:'row',alignItems:'center',gap:8}}><T style={{fontSize:16,fontWeight:'600',color:c.ink}}>{move}</T>{tag&&<View style={{paddingHorizontal:8,paddingVertical:2,borderRadius:99,borderWidth:1,borderColor:c.line}}><T style={{fontSize:11,fontWeight:'600',color:c.mut}}>{tag}</T></View>}</View>
-     <T style={{fontSize:15,lineHeight:23,fontStyle:img===2?'normal':'italic',color:img===2?c.mut:c.accent,marginTop:3}}>{say}</T>
+     <T style={{fontSize:15,lineHeight:23,fontStyle:img===2?'normal':'italic',color:img===2?c.mut:c.accent,marginTop:3}}>{img===2||img===5?say:`Say ${say}`}{times&&<T style={{fontStyle:'normal',fontWeight:'600',color:c.mut}}>{`  ×${times.replace('×','')}`}</T>}</T>
     </View>
    </View>)}
   </View>};
@@ -1800,7 +1800,6 @@ function SalahArticle({pn,finish,close}){
     <View style={{paddingHorizontal:pad,paddingTop:32,alignItems:'center'}}>
      <Kicker>THE PRAYER</Kicker>
      <T serif style={{fontSize:50,lineHeight:56,color:c.ink,marginTop:8,letterSpacing:-.5}}>{name}</T>
-     <T style={{fontFamily:ARABIC_FONT,fontSize:26,lineHeight:40,color:c.accent}}>{meta.ar}</T>
      <T serif style={{fontSize:19,lineHeight:28,fontStyle:'italic',color:c.mut,marginTop:10,textAlign:'center'}}>{meta.when}. {words} rakʿahs.</T>
     </View>
     {/* Prayer switcher */}
@@ -1813,6 +1812,7 @@ function SalahArticle({pn,finish,close}){
     <View style={{marginHorizontal:pad,marginTop:44}}>
      <Kicker>YOUR MAP</Kicker>
      <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:8}}>How {name} flows</T>
+     <T style={{fontSize:14,lineHeight:21,color:c.mut,marginTop:6}}>Every rakʿah is the same cycle: stand and recite, bow once, rise, then two prostrations with a short sit between them.</T>
      <View style={{marginTop:18}}>
       {Array.from({length:n},(_,k)=>{const r=k+1;return<View key={r}>
        <View style={{flexDirection:'row',alignItems:'center',gap:14,paddingVertical:12}}>
@@ -1845,23 +1845,23 @@ function SalahArticle({pn,finish,close}){
      </View>
      <Body style={{marginTop:16}}>Then say <T style={{fontStyle:'italic',color:c.accent}}>Āmīn</T>, and {S.surah.charAt(0).toLowerCase()+S.surah.slice(1)}</Body>
     </Step>
-    <Step i={3} img={4} title="Bow" side="right"><Body>Say Allāhu akbar and bow, hands on your knees, back level.</Body><Say {...st[4]} en="Glory be to my Lord, the Magnificent." x="3×"/></Step>
+    <Step i={3} img={4} title="Bow" side="right"><Body>Say Allāhu akbar and bow once, hands on your knees, back level.</Body><Say {...st[4]} en="Glory be to my Lord, the Magnificent." x="3×"/></Step>
     <Step i={4} img={5} title="Rise" side="left"><Body>Stand back up. Say the first phrase as you rise, and the second once you are upright.</Body>
      <Say ar="سَمِعَ اللّٰهُ لِمَنْ حَمِدَهُ" tr="Samiʿa-llāhu liman ḥamidah" en="Allah hears the one who praises Him."/>
      <Say ar="رَبَّنَا وَلَكَ الْحَمْدُ" tr="Rabbanā wa laka-l-ḥamd" en="Our Lord, all praise is Yours." style={{marginTop:10}}/></Step>
-    <Step i={5} img={6} title="Prostrate" side="right"><Body>Say Allāhu akbar and go down: forehead, nose, palms, knees and toes on the ground.</Body><Say {...st[6]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
-    <Step i={6} img={7} title="Sit" side="left"><Body>Say Allāhu akbar and sit up for a moment.</Body><Say {...st[7]}/></Step>
-    <Step i={7} img={8} title="Prostrate again" side="right"><Body>Say Allāhu akbar and make a second prostration, just like the first.</Body><Say {...st[8]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
-    <Next>{`That is rakʿah 1. Say Allāhu akbar and stand up for rakʿah 2.`}</Next>
+    <Step i={5} img={6} title="First prostration" side="right"><Body>Say Allāhu akbar and go down: forehead, nose, palms, knees and toes on the ground.</Body><Say {...st[6]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
+    <Step i={6} img={7} title="Sit between the two" side="left"><Body>Say Allāhu akbar and sit up for a moment.</Body><Say {...st[7]}/></Step>
+    <Step i={7} img={8} title="Second prostration" side="right"><Body>Say Allāhu akbar and go down again, just like the first. Every rakʿah has two prostrations.</Body><Say {...st[8]} en="Glory be to my Lord, the Most High." x="3×"/></Step>
+    <Next icon="arrow-up">{`That is rakʿah 1. Say Allāhu akbar and stand up for rakʿah 2.`}</Next>
     {/* Later rakʿahs as follow-along timelines */}
     {later.map(r=><React.Fragment key={r}>
-     <Opener k={`r${r}`} r={r} title={r<3?'Same as rakʿah 1':'Fātiḥah only'} sub={r<3?'The very same moves and words. Follow along below.':'The same moves, but after Al-Fātiḥah go straight to bowing. No surah.'}/>
+     <Opener k={`r${r}`} r={r} title={r<3?'Same as rakʿah 1':'Fātiḥah only'} sub={r<3?'The same moves and words, without raising your hands or the opening praise. Follow along below.':'The same moves, but after Al-Fātiḥah go straight to bowing. No surah.'}/>
      <Timeline r={r}/>
      {r===2&&n>2&&<View style={{marginHorizontal:pad,marginTop:40}}>
       <View style={{padding:20,borderRadius:22,borderWidth:1,borderColor:c.line}}>
        <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Ic n="pause" s={14} c={c.accent}/><Kicker>SHORT SITTING</Kicker></View>
        <T serif style={{fontSize:24,lineHeight:30,color:c.ink,marginTop:10}}>Sit and say the tashahhud</T>
-       <T style={{fontSize:15,lineHeight:23,color:c.mut,marginTop:6}}>Only the tashahhud here, nothing more. Then say Allāhu akbar and stand up.</T>
+       <T style={{fontSize:15,lineHeight:23,color:c.mut,marginTop:6}}>Just the tashahhud here. Then say Allāhu akbar and stand up for rakʿah 3.</T>
        <Say {...st[10]}/>
       </View>
      </View>}
@@ -1872,7 +1872,7 @@ function SalahArticle({pn,finish,close}){
     <Step i={8} img={10} title="Tashahhud" side="right"><Body>Rest your hands on your thighs and say:</Body><Say {...st[10]}/></Step>
     <Step i={9} img={11} title="Blessings on the Prophet" side="left"><Body>Then send blessings on the Prophet {rich('ﷺ')}.</Body><Say {...SALAWAT}/></Step>
     <Step i={10} img={12} title="Your own dua" side="right"><Body>{S.dua}</Body></Step>
-    <Step i={11} img={13} title="Salām" side="left"><Body>Turn your head to the right and say it. Then turn to the left and say it again.</Body><Say {...st[13]} x="2×"/></Step>
+    <Step i={11} img={13} title="Salām" side="left"><Body>Turn your head to the right and say it once. Then turn to the left and say it once more. The prayer is complete.</Body><Say {...st[13]}/></Step>
     <T style={{fontSize:13,lineHeight:20,color:c.mut,marginTop:48,marginHorizontal:pad+12,textAlign:'center'}}>{S.teacher}</T>
     <View style={{paddingHorizontal:pad,marginTop:56,alignItems:'center'}}>
      <View style={{width:40,height:1,backgroundColor:c.accent,marginBottom:22}}/>
