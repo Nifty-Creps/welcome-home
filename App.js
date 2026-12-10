@@ -23,28 +23,33 @@ import {getCommunityQuestion,listCommunityQuestions,QUESTION_CATEGORIES,submitCo
 if(Platform.OS==='web'&&typeof document!=='undefined'){const st=document.createElement('style');st.textContent='*{-webkit-tap-highlight-color:transparent}html,body{overscroll-behavior:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}input,textarea{-webkit-user-select:text;user-select:text}';document.head.appendChild(st)}
 Notifications.setNotificationHandler({handleNotification:async()=>({shouldShowAlert:true,shouldShowBanner:true,shouldShowList:true,shouldPlaySound:true,shouldSetBadge:false})});
 
-const LIGHT={bg:'#F7F5F1',card:'#fff',ink:'#26211E',mut:'#6F655E',line:'#F0EDE8',clay:'#6F2E22',soft:'#EFE9E6',dk:'#26211E',dkt:'#fff'};
+/* ---------- Brand: Revert2Reality (revert2reality.co.uk). Crimson red on warm cream, warm espresso ink.
+   Red is the accent only (buttons, highlights, active states); pages stay calm cream or espresso. */
+const R2R={red:'#D2141A',redDeep:'#A80F15',redDark:'#F0444A',blush:'#FDECED',cream:'#FFFBF5',ink:'#342C27',espresso:'#1D1816'};
+const LIGHT={bg:R2R.cream,card:'#fff',ink:R2R.ink,mut:'#7E6F67',line:'#EFE8E2',clay:R2R.red,soft:'#F5EEE8',dk:R2R.ink,dkt:'#fff'};
 /* Immersive palette: the tab sits on a shaded photo, cards are frosted glass, text is light. */
 const GLASS=Platform.OS==='web'?{backdropFilter:'blur(18px) saturate(140%)',WebkitBackdropFilter:'blur(18px) saturate(140%)'}:null;
-const DARK={bg:'#1A1613',card:'#252019',ink:'#F2ECE6',mut:'#A39890',line:'#3A322C',clay:'#B5533F',soft:'#33291F',dk:'#F2ECE6',dkt:'#1A1613'};
+const DARK={bg:R2R.espresso,card:'#231D1A',ink:'#FBF5EE',mut:'#A8998F',line:'#3A302B',clay:R2R.redDark,soft:'#2E2622',dk:'#FBF5EE',dkt:R2R.espresso};
 /* ---------- Theme: each tab's photo sets the mood; light and dark share the same hues.
    shade = the colour the photo fades into, ink = text, accent = a warm complement to the shade
    (apricot against lake teal, rose against dusk violet, amber against misty forest, gold against desert sky). */
 const THEMES={
- home:{dark:{shade:'#0E2226',accent:'#D9744E'},light:{shade:'#EDF2F0',ink:'#12282B',accent:'#A8492B'}},
- prayer:{dark:{shade:'#211A2E',accent:'#D46F78'},light:{shade:'#F4EEF1',ink:'#2A2133',accent:'#A3424F'}},
- learn:{dark:{shade:'#141D1A',accent:'#D0963A'},light:{shade:'#F1F2EC',ink:'#18231F',accent:'#8A5716'}},
- quran:{dark:{shade:'#13202A',accent:'#D9A75A'},light:{shade:'#F2EFE7',ink:'#16242B',accent:'#2F6150'}},
+ /* R2R branding: every tab shares the brand red accent. Light pages fade into warm cream (a touch of blush on Prayer),
+    dark pages into warm espresso, so the photos stay the hero and the red stays a highlight. */
+ home:{dark:{shade:'#1D1816',accent:R2R.redDark},light:{shade:'#FBF6F0',ink:R2R.ink,accent:R2R.red}},
+ prayer:{dark:{shade:'#211819',accent:R2R.redDark},light:{shade:'#FBF3F1',ink:R2R.ink,accent:R2R.red}},
+ learn:{dark:{shade:'#1D1816',accent:R2R.redDark},light:{shade:R2R.cream,ink:R2R.ink,accent:R2R.red}},
+ quran:{dark:{shade:'#1F1915',accent:R2R.redDark},light:{shade:'#FBF5EE',ink:R2R.ink,accent:R2R.red}},
 };
 const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));return`rgba(${n[0]},${n[1]},${n[2]},${a})`};
 /* Flat tabs: no photo and no glass. A plain warm page with soft solid cards, like a quiet reading room. */
 const FLAT_TABS=['learn'];
 const FLATP={
- /* Same family as the photo tabs: misty lake teal, dusk violet and forest, with Learn's amber accent. */
- light:{isDark:false,glass:true,flat:true,bg:'#EEF2EF',shade:'#EEF2EF',card:'rgba(255,255,255,.62)',edge:'rgba(255,255,255,.92)',soft:'rgba(24,35,31,.05)',line:'rgba(24,35,31,.09)',ink:'#18231F',mut:'rgba(24,35,31,.72)',clay:'#8A5716',dk:'#18231F',dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.5)',segOn:'#FFFFFF',
-  glow:['#BFD6D2','#D8CFE2','#E6D3BE']},
- dark:{isDark:true,glass:true,flat:true,bg:'#111C1B',shade:'#111C1B',card:'rgba(255,255,255,.08)',edge:'rgba(255,255,255,.10)',soft:'rgba(255,255,255,.08)',line:'rgba(255,255,255,.08)',ink:'#FBF7F2',mut:'rgba(251,247,242,.75)',clay:'#D0963A',dk:'#FBF7F2',dkt:'#111C1B',tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)',segOn:'rgba(255,255,255,.14)',
-  glow:['#1F4447','#33284A','#3B2C1C']}};
+ /* R2R branding: warm cream page with soft blush, peach and sand glows; brand red accent. */
+ light:{isDark:false,glass:true,flat:true,bg:R2R.cream,shade:R2R.cream,card:'rgba(255,255,255,.62)',edge:'rgba(255,255,255,.92)',soft:'rgba(52,44,39,.05)',line:'rgba(52,44,39,.09)',ink:R2R.ink,mut:'rgba(52,44,39,.74)',clay:R2R.red,dk:R2R.ink,dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.5)',segOn:'#FFFFFF',
+  glow:['#F8D3D0','#FBE3D6','#F1E2D0']},
+ dark:{isDark:true,glass:true,flat:true,bg:R2R.espresso,shade:R2R.espresso,card:'rgba(255,255,255,.08)',edge:'rgba(255,255,255,.10)',soft:'rgba(255,255,255,.08)',line:'rgba(255,255,255,.08)',ink:'#FBF7F2',mut:'rgba(251,247,242,.75)',clay:R2R.redDark,dk:'#FBF7F2',dkt:R2R.espresso,tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)',segOn:'rgba(255,255,255,.14)',
+  glow:['#4A1719','#3A2420','#30241B']}};
 /* Frosted glass for cards on flat pages: a thin bright edge, a soft blur and a faint shadow. */
 const FG=P=>P.flat?{borderWidth:1,borderColor:P.edge,...GLASS,shadowColor:'#5A4630',shadowOpacity:P.isDark?0:.07,shadowRadius:18,shadowOffset:{width:0,height:8}}:null;
 /* Soft colour glows behind flat pages, so the glass has something gentle to blur. */
@@ -1168,7 +1173,7 @@ function StoryRings({onOpen}){
  const{P,s}=useContext(Ctx),read=s.storiesRead||[];
  return<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:14,paddingRight:8}} style={{marginHorizontal:-2}}>
   {STORIES.map(st=>{const seen=read.includes(st.id);return<Pressable key={st.id} accessibilityRole="button" accessibilityLabel={`Story: ${st.title}${seen?', read':''}`} onPress={()=>onOpen(st)} style={{alignItems:'center',width:78}}>
-   <View style={{width:76,height:76,borderRadius:38,padding:3,borderWidth:3,borderColor:seen?P.line:'#D98A1E'}}>
+   <View style={{width:76,height:76,borderRadius:38,padding:3,borderWidth:3,borderColor:seen?P.line:R2R.red}}>
     <View style={{flex:1,borderRadius:35,overflow:'hidden',borderWidth:2,borderColor:P.bg}}><Image source={st.image} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/></View>
    </View>
    <T numberOfLines={1} style={{fontSize:13,marginTop:6,fontWeight:seen?'400':'600',color:seen?P.mut:P.ink}}>{st.short}</T>
@@ -1182,7 +1187,7 @@ function StoryFeature({story,onOpen}){
  return<Pressable accessibilityRole="button" accessibilityLabel={`Read the story: ${story.title}`} onPress={()=>{haptic.tap();onOpen(story)}}><Card style={{padding:0,marginTop:0,overflow:'hidden',shadowColor:'#000',shadowOpacity:.1,shadowRadius:16,shadowOffset:{width:0,height:8},elevation:3}}>
   <View style={{margin:8,height:200,borderRadius:20,overflow:'hidden',backgroundColor:P.soft}}>
    <Image source={story.image} accessible={false} style={{width:'100%',height:'100%'}} resizeMode="cover"/>
-   {story.badge?<View style={{position:'absolute',left:12,top:12,backgroundColor:'#D98A1E',borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'700'}}>{story.badge}</T></View>:null}
+   {story.badge?<View style={{position:'absolute',left:12,top:12,backgroundColor:R2R.red,borderRadius:99,paddingHorizontal:12,paddingVertical:6}}><T style={{color:'#fff',fontSize:13,fontWeight:'700'}}>{story.badge}</T></View>:null}
   </View>
   <View style={{paddingHorizontal:18,paddingTop:6,paddingBottom:18}}>
    <T style={{fontSize:13,fontWeight:'600',color:P.clay}}>Story of the week · {story.meta}</T>
@@ -1259,7 +1264,7 @@ function Quran(){
  useEffect(()=>()=>{Speech.stop()},[]);
  const read=s.storiesRead||[],friday=new Date().getDay()===5;
  const featured=friday?STORIES.find(x=>x.id==='cave'):STORIES.find(x=>!read.includes(x.id))||STORIES[0];
- const green='#3D5A3A',greenInk=P.isDark?'#A8C89E':green;
+ const green=P.isDark?'#B8141A':R2R.red,greenInk=P.isDark?'#F48A8D':green;
  const savedAyahs=AYAHS.filter(a=>(s.savedAyahs||[]).includes(a.ref)),saved=[...bookmarks.slice().sort((a,b)=>a-b).map(i=>({key:`f${i}`,ar:FATIHA[i].ar,en:FATIHA[i].en,ref:`Al-Fātiḥah 1:${i+1}`,go:()=>{haptic.select();setOpen(true);setReflect(i)}})),...savedAyahs.map(a=>({key:a.ref,ar:a.ar,en:a.en,ref:a.ref}))];
  const more=[
   {t:'What Al-Fātiḥah means',d:'A short lesson, word by word',ic:'bookmarks-outline',go:()=>openLesson('fatiha-meaning')},
@@ -1379,7 +1384,7 @@ function DuaPage({d,accent,num}){
     {done?<Ic n="checkmark" s={15} c={OK_GREEN}/>:<T keep style={{fontSize:13,fontWeight:'700'}}>{n}<T keep style={{fontSize:13,color:P.mut}}> / {d.count}</T></T>}
    </Pressable>}
    <Pressable accessibilityRole="button" accessibilityLabel="Listen" onPress={()=>{haptic.tap();Speech.stop();Speech.speak(d.ar,{language:'ar-SA',rate:.7})}} style={tool}><Ic n="volume-high-outline" s={19} c={P.mut}/></Pressable>
-   <Pressable accessibilityRole="button" accessibilityLabel={saved?'Remove from saved':'Save this dua'} onPress={()=>{haptic.select();up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})}} style={tool}><Ic n={saved?'heart':'heart-outline'} s={19} c={saved?'#C2553A':P.mut}/></Pressable>
+   <Pressable accessibilityRole="button" accessibilityLabel={saved?'Remove from saved':'Save this dua'} onPress={()=>{haptic.select();up(o=>{const l=o.savedDuas||[];return{savedDuas:l.includes(d.id)?l.filter(x=>x!==d.id):[...l,d.id]}})}} style={tool}><Ic n={saved?'heart':'heart-outline'} s={19} c={saved?R2R.red:P.mut}/></Pressable>
   </View>
  </A.View>
 }
@@ -1409,7 +1414,7 @@ function DuaSheet({open,close}){
     {feeling&&item.support&&<View style={{marginTop:22,borderRadius:18,backgroundColor:P.card,...FG(P),padding:16}}>
      <T style={{fontSize:15,fontWeight:'700'}}>You don’t have to carry this alone</T>
      <T style={{fontSize:14,lineHeight:21,marginTop:6}}>If you’re thinking about ending your life or hurting yourself, please talk to someone now. In the UK, Samaritans are free, any time, on 116 123. In an emergency, call 999.</T>
-     <Pressable accessibilityRole="button" accessibilityLabel="Call Samaritans on 116 123" onPress={()=>Linking.openURL('tel:116123').catch(()=>{})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:42,paddingHorizontal:16,borderRadius:99,backgroundColor:'#C2553A'}}><Ic n="call" s={15} c="#fff"/><T keep style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Call 116 123</T></Pressable>
+     <Pressable accessibilityRole="button" accessibilityLabel="Call Samaritans on 116 123" onPress={()=>Linking.openURL('tel:116123').catch(()=>{})} style={{flexDirection:'row',alignItems:'center',gap:8,alignSelf:'flex-start',marginTop:12,minHeight:42,paddingHorizontal:16,borderRadius:99,backgroundColor:R2R.red}}><Ic n="call" s={15} c="#fff"/><T keep style={{fontSize:14,fontWeight:'700',color:'#fff'}}>Call 116 123</T></Pressable>
      <M style={{fontSize:12,lineHeight:18,marginTop:10}}>Speaking to your GP, a counsellor or a trusted imam is a strength, not a lack of faith.</M>
     </View>}
     <View style={{height:1,backgroundColor:P.line,marginTop:30,marginBottom:30}}/>
@@ -1472,7 +1477,7 @@ function Duas(){
   {saved.length>0&&<>
    <T style={{fontSize:22,fontWeight:'700',marginTop:30}}>Saved</T>
    <Pressable accessibilityRole="button" onPress={()=>{haptic.tap();setSheet({kind:'saved',item:{title:'Saved duas',sub:'The ones you keep coming back to',ids:saved}})}} style={{marginTop:12,borderRadius:20,backgroundColor:P.card,...FG(P),padding:16,flexDirection:'row',alignItems:'center',gap:14}}>
-    <View style={{width:40,height:40,borderRadius:20,backgroundColor:tint('#C2553A',.14),alignItems:'center',justifyContent:'center'}}><Ic n="heart" s={18} c="#C2553A"/></View>
+    <View style={{width:40,height:40,borderRadius:20,backgroundColor:tint(R2R.red,.14),alignItems:'center',justifyContent:'center'}}><Ic n="heart" s={18} c="#C2553A"/></View>
     <View style={{flex:1}}><T style={{fontSize:16,fontWeight:'700'}}>{saved.length} saved {saved.length===1?'dua':'duas'}</T><M numberOfLines={1} style={{fontSize:13,marginTop:1}}>{saved.map(id=>duaById(id).title).join(' · ')}</M></View>
     <Ic n="chevron-forward" s={17} c={P.mut}/>
    </Pressable>
@@ -1598,8 +1603,8 @@ function GuideIllustration({index}){
    Magazine-style: full-bleed photos, big serif numerals, one line per step, lots of air.
    Text never sits on a photo. */
 const WUDHU_COLORS={
- light:{bg:'#F7F3EC',ink:'#2A211C',mut:'#8A7E75',line:'#E3D9CC',accent:'#6F2E22',tint:'#EFE6DA',block:'#E8D5C4',button:'#2A211C',buttonText:'#FFFFFF'},
- dark:{bg:'#17130F',ink:'#F3EDE6',mut:'#A69A90',line:'#33291F',accent:'#E0A48E',tint:'#241D17',block:'#3A2A21',button:'#F3EDE6',buttonText:'#17130F'}
+ light:{bg:R2R.cream,ink:R2R.ink,mut:'#857770',line:'#EADFD6',accent:R2R.red,tint:'#F6EDE6',block:'#F6D9D6',button:R2R.ink,buttonText:'#FFFFFF'},
+ dark:{bg:R2R.espresso,ink:'#FBF5EE',mut:'#A8998F',line:'#352B26',accent:R2R.redDark,tint:'#251E1B',block:'#4A1C1D',button:'#FBF5EE',buttonText:R2R.espresso}
 };
 function WudhuArticle({start,finish,close}){
  const{P,up,openGuide}=useContext(Ctx),ins=useSafeAreaInsets(),{height:winH,width:winW}=useWindowDimensions();
