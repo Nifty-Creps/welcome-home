@@ -43,18 +43,21 @@ const THEMES={
 };
 const rgba=(hex,a)=>{const h=hex.slice(1);const n=[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));return`rgba(${n[0]},${n[1]},${n[2]},${a})`};
 /* Flat tabs: no photo and no glass. A plain warm page with soft solid cards, like a quiet reading room. */
-const FLAT_TABS=['learn'];
+/* White experiment (Dec 11): every tab is flat, no background photos. */
+const FLAT_TABS=['home','prayer','learn','quran'];
 const FLATP={
  /* R2R branding: warm cream page with soft blush, peach and sand glows; brand red accent. */
- light:{isDark:false,glass:true,flat:true,bg:R2R.cream,shade:R2R.cream,card:'rgba(255,255,255,.62)',edge:'rgba(255,255,255,.92)',soft:'rgba(52,44,39,.05)',line:'rgba(52,44,39,.09)',ink:R2R.ink,mut:'rgba(52,44,39,.74)',clay:R2R.red,dk:R2R.ink,dkt:'#fff',tab:'rgba(255,255,255,.72)',seg:'rgba(255,255,255,.5)',segOn:'#FFFFFF',
-  glow:['#F8D3D0','#FBE3D6','#F1E2D0']},
+ /* White experiment: clean white page like revert2reality.co.uk, solid white cards with a hairline edge and soft shadow, brand red accent. */
+ light:{isDark:false,glass:false,flat:true,bg:'#FFFFFF',shade:'#FFFFFF',card:'#FFFFFF',edge:'#EEE6E1',soft:'#FBF5F3',line:'#F0E9E5',ink:R2R.ink,mut:'#6F625B',clay:R2R.red,dk:R2R.ink,dkt:'#fff',tab:'rgba(255,255,255,.94)',seg:'#F6F0EE',segOn:'#FFFFFF',
+  glow:null},
  dark:{isDark:true,glass:true,flat:true,bg:R2R.espresso,shade:R2R.espresso,card:'rgba(255,255,255,.08)',edge:'rgba(255,255,255,.10)',soft:'rgba(255,255,255,.08)',line:'rgba(255,255,255,.08)',ink:'#FBF7F2',mut:'rgba(251,247,242,.75)',clay:R2R.redDark,dk:'#FBF7F2',dkt:R2R.espresso,tab:'rgba(10,8,7,.62)',seg:'rgba(10,8,7,.38)',segOn:'rgba(255,255,255,.14)',
   glow:['#4A1719','#3A2420','#30241B']}};
 /* Frosted glass for cards on flat pages: a thin bright edge, a soft blur and a faint shadow. */
-const FG=P=>P.flat?{borderWidth:1,borderColor:P.edge,...GLASS,shadowColor:'#5A4630',shadowOpacity:P.isDark?0:.07,shadowRadius:18,shadowOffset:{width:0,height:8}}:null;
+const FG=P=>P.flat?{borderWidth:1,borderColor:P.edge,...(P.glass?GLASS:null),shadowColor:'#5A4630',shadowOpacity:P.isDark?0:.06,shadowRadius:18,shadowOffset:{width:0,height:8}}:null;
 /* Soft colour glows behind flat pages, so the glass has something gentle to blur. */
 function Glow(){
  const{P}=useContext(Ctx),[a,b,c]=P.glow||[],o=P.isDark?.55:.9;
+ if(!P.glow)return null;
  return<View pointerEvents="none" style={StyleSheet.absoluteFill}>
   <Svg width="100%" height="100%" viewBox="0 0 100 200" preserveAspectRatio="xMidYMid slice">
    <Defs>{[a,b,c].map((col,i)=><SRadial key={i} id={`glow${i}`} cx="50%" cy="50%" r="50%"><Stop offset="0" stopColor={col} stopOpacity={o}/><Stop offset="1" stopColor={col} stopOpacity="0"/></SRadial>)}</Defs>
